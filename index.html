@@ -199,6 +199,8 @@ footer a{color:var(--acc2);text-decoration:none}
     <button class="btn" id="btnDl">下载 .txt</button>
     <button class="btn" id="btnTest">⚡ 本地测速（双测取低）</button>
     <button class="btn" id="btnSort" disabled>按延迟排序</button>
+    <button class="btn" id="btnVerify" style="display:none">🔍 深度校验（挤假活）</button>
+    <button class="btn" id="btnVerifyStop" style="display:none">停止校验</button>
     <button class="btn" id="btnRecheck">送复检站</button>
     <label style="margin-left:6px">列表/导出顺序 <select id="ordMode">
       <option value="region" selected>按源标注地区分组（日本全完→美国…）</option>
@@ -213,6 +215,9 @@ footer a{color:var(--acc2);text-decoration:none}
     </select></label>
     <input id="recheckCustom" type="url" placeholder="填你自己的监测站地址，如 https://ip.example.com" style="display:none;flex:1;min-width:200px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;color:var(--txt);padding:9px 12px;font-size:13.5px">
     <span class="selinfo">「送复检站」= 复制当前清单并打开所选站点，在那边逐个核对归属与纯净度；选择会记在你浏览器里。</span>
+  </div>
+  <div class="ctrl" id="verifyRow" style="display:none;margin-top:8px">
+    <span class="selinfo" id="verifyinfo">「深度校验」只对已测出「可用」的条目再过一遍内容级复核：给每个 IP 临时挂本站子域名实连一次，读回 Cloudflare 的 trace 并核对内容（机房码、回显的域名对得上才算数）。验过的标「✓ 已验」并换成实连耗时；复核时应答内容对不上、或原判真连通挂上域名却怎么都连不上的，改判「假活」剔出可用；对方明确回绝（HTTP 错误）的不下结论。握手可达的只升不降——没验成不下结论。没配测地区令牌的部署不显示此按钮。</span>
   </div>
   <div class="ctrl" style="margin-top:8px">
     <label>导出格式 <input id="fmtInput" type="text" readonly style="min-width:240px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;color:var(--txt);padding:9px 12px;font-size:13.5px;font-family:ui-monospace,Menlo,Consolas,monospace"></label>
@@ -404,7 +409,7 @@ footer a{color:var(--acc2);text-decoration:none}
   <div class="note">
     <b>① 数据从哪来。</b>本站只聚合、不测速：服务器定时从 38 个公开优选源拉取清单（28 个 IP 源 + 10 个域名源，明细见「来源」类目），统一格式、去重后生成总池；域名另经 DNS 解析筛除已失效的。个别源某轮收录为 0 时会在「来源」里注明原因（源格式变化 / 源内容异常），不是本站漏抓。另有一类破例：少数源（如 CFYes / 麒麟）只按运营商实测、不标地区，这类条目收在「三网专区」（地区代号 SW），在选地区时可像地区一样勾选 — 它们只有运营商口径、没有地区，介意纯粹性的可以不勾。源站改格式（比如换成 Base64 编码订阅、分享链接、JSON / CSV 数据文件）时聚合会自动换兼容解析跟上并在来源备注里标明，BestCF 系源还有双主机互备，主地址挂了自动换备用域名。地区与速度是各源在其测试地的标注：带测试地的源（如 svip-s）是在其测试地网络实测的，离你越近参考价值越高；全国源是全国口径。数据全站同一份，不分访客。<b>再强调一遍：源标注地区 ≠ 你用时的落地。</b>Cloudflare 的 IP 是全球任播，同一个 IP 在哪落地看你的线路，国内访问多半落地香港/日本/新加坡——标着「美国」的 IP，你用时落到香港是常事，不是本站标错，是任播本来就这样。想知道自己的真实落地怎么测、为什么不能直连裸 IP 测，看⑦。<br>
     <b>② 多久更新、总池为什么会变。</b>默认每 2 小时重新聚合一轮（部署者可改这个频率）：每轮把所有源重新抓一遍、从零重建总池，所以总数是活数 — 源增它增、源减它减，同一 IP:端口 只算一次（同 IP 不同端口算不同条目）；某个源某轮抓取失败时，先沿用它上一轮的数据顶着并在「来源」里如实标注，连续多轮（6 轮）都失败才会停用它的数据。页面顶部「更新于」就是最近一轮的时间。<br>
-    <b>③ 本地检测是你自己的数据。</b>「检测本地可用 / 本地测速」在你的浏览器里向每个 IP 发起 HTTPS 请求（超时统一 5 秒）：结果分四类——收到响应＝真连通；握手到一半被断开（多半是证书与 IP 不匹配）＝握手可达，说明服务器摸得到、耗时约等于网络往返，配上域名照样能用的 IP 大多在这一类；快得不正常地失败（30 毫秒内）＝异常，多半是被重置/拦截，不算可用、也不会被当成「最快」；等到超时＝摸不到。真连通＋握手可达算「可用」。可用也不等于节点能用或速度达标；开着代理测的是经代理的连通性，想测直连先关代理。清单测速为双测取低值。测速结果只存在你浏览器里，所以生成数比检测数少时，页面会标注被运营商/门槛滤掉的条数，对得上账。<br>
+    <b>③ 本地检测是你自己的数据。</b>「检测本地可用 / 本地测速」在你的浏览器里向每个 IP 发起 HTTPS 请求（超时统一 5 秒）：结果分四类——收到响应＝真连通；握手到一半被断开（多半是证书与 IP 不匹配）＝握手可达，说明服务器摸得到、耗时约等于网络往返，配上域名照样能用的 IP 大多在这一类；快得不正常地失败（30 毫秒内）＝异常，多半是被重置/拦截，不算可用、也不会被当成「最快」；等到超时＝摸不到。真连通＋握手可达算「可用」。可用也不等于节点能用或速度达标；开着代理测的是经代理的连通性，想测直连先关代理。清单测速为双测取低值。想再严一点，配好测地区令牌的部署在②里有「深度校验」：给每个可用 IP 临时挂一个本站子域名实连一次，把 Cloudflare 回的 trace 内容读回来核对——对得上才算验真（标「✓ 已验」）；复核时应答内容对不上、或是原判真连通挂上域名却怎么都连不上的，会被改判「假活」、不再算可用。对方明确回绝（HTTP 错误）的不下结论；握手可达的只升不降：验过升为已验，没验成不下结论，不冤枉它。测速结果只存在你浏览器里，所以生成数比检测数少时，页面会标注被运营商/门槛滤掉的条数，对得上账。<br>
     <b>④ 两种订阅怎么选。</b>不测速、想让客户端自己定时换新 IP → 用③的实时订阅链接，内容随每轮聚合自动更新；测了速、只想用自己测通的那批 → 用③里的快照订阅，把当前清单定格存成专属链接，不随聚合变化，重新测速后再存一次即可。<br>
     <b>⑤ 条数为什么比别家少。</b>本站只收各源实测后发布的成品清单，不自己扫网段：无地区标注的剔除、同一 IP:端口 只算一次、每轮重建不攒失效库存 — 所以每个源标注地区是几十到几百条的实测口径。别家「每地区几千条」多是扫描官方段的未实测地址或未去重的堆叠；想要量，用⑥大池采样（官方段采样 + 本地检测自己筛）。<br>
     <b>⑥ 其他口径。</b>四网（移动/电信/联通/广电）里，<b>广电全网暂无公开实测源</b> — 选广电时给的是通用条目，广电用户请务必用本地检测在自家网络实测筛选。「送复检站」会复制当前清单并打开你选的 IP 监测站（推荐 IPCheck.ing，也可自填任意监测站地址，选择保存在本地浏览器）。优选域名由第三方维护，晚高峰可能变卡，作回退入口更合适。优选 IP 时效性强，失效条目以下一次聚合为准。<br>
@@ -451,7 +456,7 @@ function syncCarrierChips(){
 }
 let RESULT = [];
 const lat = {}, lat6 = {};
-const latKind = {}; // addr -> ok|hs|rst|dead（probe 写入，显示与统计用）
+const latKind = {}; // addr -> ok|hs|rst|dead（probe 写入）；深度校验再写 okv（已验真）|fake（假活，lat=-3），显示与统计用
 let availByRegion = null;
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -707,6 +712,8 @@ function renderTable(){
     let latHtml = '<span class="lat" style="color:var(--dim)">未测</span>';
     if(v === -1) latHtml = '<span class="lat bad">超时</span>';
     else if(v === -2) latHtml = '<span class="lat bad">异常</span>';
+    else if(v === -3) latHtml = '<span class="lat bad" title="深度校验没通过：挂上本站子域名实连时，拿不到对得上的 Cloudflare trace 内容——快速探测看着通、实际配域名用不了，不算可用">假活</span>';
+    else if(v !== undefined && latKind[p.addr] === 'okv') latHtml = `<span class="lat ${v<200?'good':v<600?'mid':'bad'}" title="深度校验已验真：经本站子域名实连，读回的 Cloudflare trace 内容无误（回显域名与机房都对得上）；耗时是这次实连的往返">✓ ${v} ms</span>`;
     else if(v !== undefined && latKind[p.addr] === 'hs') latHtml = `<span class="lat ${v<200?'mid':v<600?'mid':'bad'}" title="握手计时：浏览器建不起真连接，这是握手摸到服务器的耗时，只作相对比较">握手 ${v} ms</span>`;
     else if(v !== undefined) latHtml = `<span class="lat ${v<200?'good':v<600?'mid':'bad'}">${v} ms</span>`;
     return `<tr><td style="color:var(--dim)">${i+1}</td>` +
@@ -1731,6 +1738,185 @@ $('btnTopLink').addEventListener('click', () =>
       $('recheckCustom').value = rc.custom || '';
       $('recheckCustom').style.display = $('recheckSel').value === 'custom' ? '' : 'none'; }
   }catch(e){}
+  // ===== 深度校验（真连接复核）：给快速探测的「可用」再过一遍内容级校验 =====
+  // 借鉴 CFPilot 优选器的真连接校验链（自有域名 SNI 握手 → WS 内容校验 →
+  // 真测速），落到本站的条件上：浏览器连裸 IP 设不了 SNI、也做不了对任意
+  // IP 的 WS 内容校验，能落地的等价手段是复用测地区那条现成通道——给 IP
+  // 临时挂本站子域名（证书对得上、trace 又能跨域读），实连读回
+  // /cdn-cgi/trace 并核对内容：字段集齐（fl/h/ip/colo/loc）、colo 是三字
+  // 机房码、且 h 必须等于这次随机生成的子域名（每批现随机，假服务器就算
+  // 想伪造 trace 也得先有这个域名的合法证书——只有真 Cloudflare 边缘有）。
+  // 结论口径（只挤假活，不推翻快速探测的四类与阈值）：
+  //   - 内容核对通过 → 升「已验真」（okv），延迟换成这次实连往返；
+  //   - 拿到 200 应答但内容对不上（bad）→ 积极证据：有东西在替这个域名
+  //     冒充应答却不是真边缘，改判「假活」（fake，lat=-3），原判 ok/hs 都降；
+  //   - 拿到 HTTP 错误（http，如 403/404/5xx）→ 不下结论：真边缘对专用
+  //     服务 IP 也会明确拒绝（实测 1.1.1.1 经子域名回 403，它是解析服务
+  //     专用地址、不给一般域名干活）——「拒绝」不是「冒充」，不冤枉它；
+  //   - 三轮重试都连不上（net）→ 只降原判「真连通」的：它在快速探测里声称
+  //     完整连通过，挂上域名实连却怎么都连不上，配域名正是它的用法，判假活；
+  //     原判「握手可达」的只升不降——连不上不下结论（可能是第三方中转、
+  //     结构性读不到，不冤枉），留待重试；
+  //   - 整批既无验真也无内容实锤（全员连不上）→ 疑似校验通道本身不通
+  //     （本地 DNS 被劫持/解析异常之类），整批不下结论，报「没验成」；
+  //   - 临时记录没建成的、用户中途停止的，一律「没验成」，不冒充结论。
+  // 与测地区互相独立（不共用状态），但共用 /probe 的临时记录通道，所以
+  // 测地区在跑时不启动校验，反之校验在跑时测地区那轮的记录额度可能被占，
+  // 接口会如实报错、不会误判。
+  let verifying = false, verifyStop = false;
+  function parseTraceBody(text, host){
+    if(!text || text.length > 8192) return null;
+    const kv = {};
+    for(const line of text.split('\n')){
+      const i = line.indexOf('=');
+      if(i > 0) kv[line.slice(0, i)] = line.slice(i + 1).trim();
+    }
+    if(!kv.fl || !kv.ip || !kv.loc) return null;
+    if(!/^[A-Z]{3}$/.test(kv.colo || '')) return null;
+    if(kv.h !== host) return null;
+    return kv;
+  }
+  async function verifyFetchOnce(host, port){
+    const ctl = regCtl(new AbortController());
+    const timer = setTimeout(() => ctl.abort(), 6000);
+    const t0 = performance.now();
+    try{
+      const r = await fetch(`https://${host}:${port}/cdn-cgi/trace`, { signal: ctl.signal, cache: 'no-store' });
+      const text = await r.text().catch(() => '');
+      if(!r.ok) return { st: 'http', code: r.status };
+      const kv = parseTraceBody(text, host);
+      return kv ? { st: 'ok', ms: Math.round(performance.now() - t0), colo: kv.colo } : { st: 'bad' };
+    }catch(e){
+      return { st: verifyStop ? 'stop' : 'net' };
+    }finally{ clearTimeout(timer); unregCtl(ctl); }
+  }
+  async function verifyFetch(host, port){
+    // 与测地区同一套重试梯：临时域名刚建好，解析未必已传播到本地，
+    // 「连不上 / HTTP 错误」先按偶发处理（等 3 秒、6 秒各重试一次）；
+    // 200 的内容结论（ok/bad）立即定案、不靠重试翻案。三次里取最有结
+    // 论性的一次：ok > bad > http > net（一次真内容抵得过两次连不上）。
+    const rank = { ok: 4, bad: 3, http: 2, net: 1, stop: 0 };
+    let best = await verifyFetchOnce(host, port);
+    for(const waitMs of [3000, 6000]){
+      if(best.st === 'ok' || best.st === 'bad' || verifyStop) break;
+      await new Promise(res => setTimeout(res, waitMs));
+      const r = await verifyFetchOnce(host, port);
+      if(rank[r.st] > rank[best.st]) best = r;
+    }
+    return best;
+  }
+  async function verifyDeleteIds(ids){
+    if(!ids.length) return;
+    try{ await fetch('/probe', { method: 'DELETE', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ids }) }); }catch(e){}
+  }
+  // 一批（≤80 个 IP）：建临时记录 → 等生效 → 逐个 IP:端口实连核对 →
+  // finally 删这一批（与测地区同款一批一清）。只收集结论不落判，落判在
+  // runVerify 里整批统一做（要先过「整批全连不上」的通道护栏）。
+  async function verifyBatch(batch, byIp, onDone){
+    const r = await fetch('/probe', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ips: batch }) });
+    const data = await r.json().catch(() => null);
+    if(!r.ok || !data || !Array.isArray(data.hosts))
+      throw new Error((data && data.error) || ('建临时记录失败 HTTP ' + r.status));
+    const hostByIp = {}, ids = [];
+    data.hosts.forEach(h => { hostByIp[h.ip] = h.host; if(h.id) ids.push(h.id); });
+    const failedSet = new Set(Array.isArray(data.failed) ? data.failed : []);
+    const outcomes = [];
+    try{
+      await new Promise(res => setTimeout(res, 4000)); // 等临时域名解析生效
+      let idx = 0;
+      await Promise.all(Array.from({ length: 8 }, async () => {
+        while(idx < batch.length && !verifyStop){
+          const ip = batch[idx++];
+          const ent = byIp.get(ip);
+          const notBuilt = failedSet.has(ip) || !hostByIp[ip];
+          for(const port of ent.ports){
+            const addr = ip + ':' + port;
+            if(notBuilt){ outcomes.push({ addr, st: 'notbuilt' }); }
+            else {
+              const res = await verifyFetch(hostByIp[ip], port);
+              outcomes.push({ addr, st: res.st, ms: res.ms });
+            }
+            onDone();
+          }
+        }
+      }));
+    } finally {
+      await verifyDeleteIds(ids);
+    }
+    return outcomes;
+  }
+  async function runVerify(){
+    if(verifying) return;
+    if(locRunning){ toast('测地区正在跑，等它结束再深度校验（共用临时记录通道）'); return; }
+    if(!RESULT.length){ toast('先在②生成清单，再深度校验'); return; }
+    // 校验对象：当前清单里已测出「可用」（lat>=0）的条目，按 IP 去重收端口
+    const byIp = new Map();
+    let addrTotal = 0;
+    for(const l of RESULT){
+      const p = parseLine(l);
+      if(lat[p.addr] === undefined || lat[p.addr] < 0) continue;
+      if(p.addr.startsWith('[')) continue;
+      const ip = p.addr.replace(/:\d+$/, '');
+      if(!/^\d{1,3}(\.\d{1,3}){3}$/.test(ip)) continue;
+      if(!byIp.has(ip)) byIp.set(ip, { ports: [] });
+      const port = (p.addr.match(/:(\d+)$/) || [])[1] || '443';
+      const ent = byIp.get(ip);
+      if(!ent.ports.includes(port)){ ent.ports.push(port); addrTotal++; }
+    }
+    if(!byIp.size){ toast('清单里还没有测出可用的条目，先点「检测本地可用」或「本地测速」'); return; }
+    verifying = true; verifyStop = false;
+    $('btnVerify').disabled = true; $('btnVerifyStop').style.display = '';
+    let vOk = 0, vFake = 0, skipNb = 0, skipHs = 0, skipGuard = 0, skipHttp = 0, doneN = 0;
+    const ips = [...byIp.keys()];
+    const renderProgress = () => {
+      $('verifyinfo').textContent = `深度校验中… 已验 ${doneN}/${addrTotal} · 验真 ${vOk} · 假活 ${vFake}`;
+    };
+    renderProgress();
+    let errMsg = '';
+    try{
+      for(let i = 0; i < ips.length && !verifyStop; i += 80){
+        const outcomes = await verifyBatch(ips.slice(i, i + 80), byIp, () => {
+          doneN++;
+          if(doneN % 10 === 0) renderProgress();
+        });
+        // 通道护栏：整批没有任何积极结论（验真/内容实锤）时，「连不上」
+        // 更像通道本身不通，这一批的 net 一律不下结论。
+        const guardOk = outcomes.some(o => o.st === 'ok' || o.st === 'bad');
+        for(const o of outcomes){
+          const prior = latKind[o.addr];
+          if(o.st === 'ok'){ latKind[o.addr] = 'okv'; lat[o.addr] = o.ms; vOk++; }
+          else if(o.st === 'bad'){ latKind[o.addr] = 'fake'; lat[o.addr] = -3; vFake++; }
+          else if(o.st === 'notbuilt'){ skipNb++; }
+          else if(o.st === 'http'){ skipHttp++; }
+          else if(o.st === 'net'){
+            if(!guardOk){ skipGuard++; }
+            else if(verifyStop){ /* 停止后剩下的梯没走完，不下结论 */ }
+            else if(prior === 'ok'){ latKind[o.addr] = 'fake'; lat[o.addr] = -3; vFake++; }
+            else { skipHs++; }
+          }
+          // st === 'stop'：没验成，不计数到任何结论里
+        }
+        renderTable();
+      }
+    }catch(e){ errMsg = e.message || String(e); }
+    verifying = false;
+    $('btnVerify').disabled = false; $('btnVerifyStop').style.display = 'none';
+    refreshAvail();
+    if(RESULT.length) renderTable();
+    const skips = [];
+    if(skipNb) skips.push(`临时记录没建成 ${skipNb} 条`);
+    if(skipHttp) skips.push(`对方回 HTTP 错误、未下结论 ${skipHttp} 条`);
+    if(skipHs) skips.push(`握手可达连不上、未下结论 ${skipHs} 条`);
+    if(skipGuard) skips.push(`整批连不上、疑似通道不通 ${skipGuard} 条`);
+    $('verifyinfo').textContent = errMsg
+      ? `深度校验出错：${errMsg}（已得出的结论保留，临时记录已按批清理）`
+      : `${verifyStop ? '已停止' : '深度校验完成'}：验真 <b>${vOk}</b> 条 · 挤出假活 <b>${vFake}</b> 条（已不算可用）` +
+        (skips.length ? ` · 没验成：${skips.join('、')}` : '') +
+        ` · 共处理 ${doneN}/${addrTotal} 条（临时记录已按批清理）`;
+  }
+  $('btnVerify').addEventListener('click', runVerify);
+  $('btnVerifyStop').addEventListener('click', () => { verifyStop = true; });
+
   // ===== 检测地区（实测落地）：与「检测本地可用」完全独立的一套 =====
   // 不被 scanPool / runTest 调用，也不调用它们——用户可以只测可用、只测
   // 地区、或两个都测。原理：网页直连裸 IP 读不到机房（证书对不上），所以
@@ -2073,7 +2259,7 @@ $('btnTopLink').addEventListener('click', () =>
   $('btnLocLink').addEventListener('click', genLocLink);
   $('btnLocCopyLink').addEventListener('click', () => copyText($('locLinkUrl').value, '订阅链接已复制'));
   // 未配置的部署整张卡不显示：先问 /probe，确认配好了才亮出来
-  fetch('/probe').then(r => r.json()).then(d => { if(d && d.configured) $('cLoc').classList.remove('loc-off'); }).catch(() => {});
+  fetch('/probe').then(r => r.json()).then(d => { if(d && d.configured){ $('cLoc').classList.remove('loc-off'); $('btnVerify').style.display = ''; $('verifyRow').style.display = ''; } }).catch(() => {});
 
   renderChips(); updateSelInfo(); generate();
   initCards(); sampleBig();
