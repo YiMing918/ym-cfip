@@ -283,7 +283,10 @@ async function handlePreset(context, body, headers) {
     return new Response(JSON.stringify({ error: "save failed, please retry（保存失败，请重试）" }), { status: 502, headers });
   }
   const after = await readDoc(); // 占额后全站复核
-  if (after.total > 200) {
+  // 复核顺带看本 IP 计数（2026-12-07 收紧，与快照段同款）：顺序执行下占额后
+  // ips[ip] 至多 100、本条永不触发；只有并发把本 IP 抢超且复核读到新值时才
+  // 拦下退还，把原先只复核总量的残余窗口再收窄一半，不改变任何正常路径行为。
+  if (after.total > 200 || (after.ips[ip] || 0) > 100) {
     await release();
     return new Response(JSON.stringify({ error: "daily save limit reached（今日保存次数已达上限，明天再来）" }), { status: 429, headers });
   }
@@ -358,7 +361,10 @@ async function handleLocmap(context, body, headers) {
     return new Response(JSON.stringify({ error: "save failed, please retry（保存失败，请重试）" }), { status: 502, headers });
   }
   const after = await readDoc(); // 占额后全站复核
-  if (after.total > 200) {
+  // 复核顺带看本 IP 计数（2026-12-07 收紧，与快照段同款）：顺序执行下占额后
+  // ips[ip] 至多 100、本条永不触发；只有并发把本 IP 抢超且复核读到新值时才
+  // 拦下退还，把原先只复核总量的残余窗口再收窄一半，不改变任何正常路径行为。
+  if (after.total > 200 || (after.ips[ip] || 0) > 100) {
     await release();
     return new Response(JSON.stringify({ error: "daily save limit reached（今日生成次数已达上限，明天再来）" }), { status: 429, headers });
   }
