@@ -298,7 +298,7 @@ footer a{color:var(--acc2);text-decoration:none}
 
 <div class="card loc-off" id="cLoc">
   <h3>检测地区（实测落地）</h3>
-  <div class="note">和「检测本地可用」<b>互相独立</b>：可以只测可用、只测地区，也可以两个都测，互不影响、不会自动串联。这个测的是你<b>当前网络</b>下、清单里每个 IP 真正落到的机房（地区）——网页直连裸 IP 会被证书挡住读不到机房，所以本站给每个 IP 临时挂一个本站域名下的子域名去连，测完临时记录自动清理。源标注与实测不一致的行会标出来；识别出的条目可以「按实测/注册地导出」，名字、分组全按识别地区重排；也可以「生成订阅链接」，把这轮结果存成一条订阅链接（30 天有效），填进客户端自动拉取，内容随池子更新刷新。第三方中转服务器实测多半读不到机房，这类会用聚合时查好的 IP 注册地补标（行里标「注册地」，与实测明确分开）；要是你测过的延迟与注册地明显对不上（比如注册在美国却只要几十毫秒），那行会被标出来、且不进导出。没识别出、也没补上注册地的条目可以点「重试未识别」再测一遍（主要是 CF 官方段的偶发失败）。</div>
+  <div class="note">和「检测本地可用」<b>互相独立</b>：可以只测可用、只测地区，也可以两个都测，互不影响、不会自动串联。这个测的是你<b>当前网络</b>下、清单里每个 IP 真正落到的机房（地区）——网页直连裸 IP 会被证书挡住读不到机房，所以本站给每个 IP 临时挂一个本站域名下的子域名去连，测完临时记录自动清理。源标注与实测不一致的行会标出来；识别出的条目可以「按实测/注册地导出」，名字、分组全按识别地区重排；也可以「生成订阅链接」，把这轮结果存成一条订阅链接（有效期自选：默认 30 天，可选 7/90/180/365 天或永久），填进客户端自动拉取，内容随池子更新刷新。第三方中转服务器实测多半读不到机房，这类会用聚合时查好的 IP 注册地补标（行里标「注册地」，与实测明确分开）；要是你测过的延迟与注册地明显对不上（比如注册在美国却只要几十毫秒），那行会被标出来、且不进导出。没识别出、也没补上注册地的条目可以点「重试未识别」再测一遍（主要是 CF 官方段的偶发失败）。</div>
   <div class="ctrl">
     <button class="btn primary" id="btnLoc">🌏 开始测地区</button>
     <button class="btn" id="btnLocStop" style="display:none">停止</button>
@@ -307,10 +307,22 @@ footer a{color:var(--acc2);text-decoration:none}
     <button class="btn" id="btnLocRetry" style="display:none">重试未识别</button>
     <span class="selinfo" id="locinfo">对当前清单（②生成的结果）逐个测实测落地；清单为空时先在②生成清单。</span>
   </div>
+  <div class="ctrl" id="locOptRow">
+    <label>链接有效期 <select id="locTtl">
+      <option value="7">7 天</option><option value="30" selected>30 天</option>
+      <option value="90">90 天</option><option value="180">180 天</option>
+      <option value="365">365 天</option><option value="0">永久</option>
+    </select></label>
+    <label>地区范围 <select id="locScope">
+      <option value="all" selected>全部实测地区</option>
+      <option value="only">只出所选地区</option>
+    </select></label>
+    <span id="locRegionPick" style="display:none"></span>
+  </div>
   <div class="ctrl" id="locLinkRow" style="display:none">
     <input id="locLinkUrl" readonly>
     <button class="btn primary" id="btnLocCopyLink">复制链接</button>
-    <span class="selinfo">链接 30 天有效；池子每 2 小时更新、名单跟着刷新，没测过的新 IP 不会进；重新测地区后生成新链接、把软件里的旧链接换掉。</span>
+    <span class="selinfo" id="locLinkNote">链接 30 天有效；池子每 2 小时更新、名单跟着刷新，没测过的新 IP 不会进；重新测地区后生成新链接、把软件里的旧链接换掉。</span>
   </div>
   <div id="loclist" style="margin-top:8px"></div>
 </div>
@@ -2162,6 +2174,7 @@ $('btnTopLink').addEventListener('click', () =>
           (v6n ? ` · 跳过 IPv6 ${v6n} 条` : '') + (st.nb ? ` · 另有 ${st.nb} 条临时记录没建成、没测成` : '') + '（临时记录已按批清理）';
       }
       renderLocList();
+      renderLocRegionPick(); // v1.35：本轮测出的地区列成复选框，供「只出所选地区」勾
     }
   }
   async function runLocTest(){
@@ -2200,13 +2213,40 @@ $('btnTopLink').addEventListener('click', () =>
     await loadGeo();
     await locRunFlow(ips, locByIp, 0, true);
   }
+  // v1.35 地区范围：页面上「地区范围」选了「只出所选地区」时，导出与
+  // 生成订阅链接共用同一套选择——只出勾中的实测地区；选「全部实测
+  // 地区」时老口径不变。所选地区来自本轮测出的地区（复选框默认全勾，
+  // 一个不勾时按空集合处理、导出会提示先勾地区）。
+  function locScopeSelection(){
+    const scope = ($('locScope') && $('locScope').value) || 'all';
+    if(scope !== 'only') return { scope: 'all', regions: null };
+    const regions = [...document.querySelectorAll('#locRegionPick input[type=checkbox]:checked')]
+      .map(c => c.value).filter(Boolean).sort();
+    return { scope: 'only', regions };
+  }
+  function renderLocRegionPick(){
+    // 本轮测出的地区（实测 + 未被打脸的注册地补标）列成复选框；默认
+    // 全勾——只出所选地区时，不改就是全选，和「全部实测地区」同效。
+    const pick = $('locRegionPick');
+    if(!pick) return;
+    const ccs = new Set();
+    for(const ip in realLoc){ if(realLoc[ip] && realLoc[ip].cc) ccs.add(realLoc[ip].cc); }
+    for(const ip in geoLoc){ const g = geoLoc[ip]; if(g && !g.suspect && g.cc) ccs.add(g.cc); }
+    if(!ccs.size){ pick.style.display = 'none'; pick.innerHTML = ''; return; }
+    pick.innerHTML = [...ccs].sort().map(cc =>
+      `<label style="margin-right:8px"><input type="checkbox" value="${esc(cc)}" checked> ${esc(NAMES[cc] || cc)}</label>`).join('');
+    pick.style.display = $('locScope').value === 'only' ? '' : 'none';
+  }
   function exportByRealLoc(){
     // 导出集合 = 实测条目 + 注册地补标条目（延迟与注册地明显不符的
     // 除外），逐条把行里的地区代码换成识别地区，再走现有
     // groupByRegion + formatLines 出口：序号按地区各自从 1 编；名字里
     // 带不带源标注方括号仍由导出格式的 {来源}/{标签} 决定（v1.28.1 口径）。
+    const sel = locScopeSelection();
+    if(sel.scope === 'only' && !sel.regions.length){ toast('只出所选地区时，先在下面勾至少一个地区'); return; }
+    const onlySet = sel.scope === 'only' ? new Set(sel.regions) : null;
     const out = [], seen = new Set();
-    let miss = 0, geoN = 0;
+    let miss = 0, geoN = 0, filtered = 0;
     for(const l of RESULT){
       const p = parseAny(l);
       const ip = p.addr.replace(/:\d+$/, '');
@@ -2217,35 +2257,45 @@ $('btnTopLink').addEventListener('click', () =>
         if(g && !g.suspect){ cc = g.cc; fromGeo = true; }
       }
       if(!cc){ miss++; continue; }
+      if(onlySet && !onlySet.has(cc)){ filtered++; continue; }
       const nl = l.replace(/#[A-Z]{2}\d*/, '#' + cc + '1');
       if(seen.has(nl)) continue;
       seen.add(nl); out.push(nl);
       if(fromGeo) geoN++;
     }
-    if(!out.length){ toast('还没有识别出的条目，先点「开始测地区」'); return; }
-    copyText(formatLines(groupByRegion(out)).join('\n'), `已按地区导出 ${out.length} 条（实测 ${out.length - geoN} 条 + 注册地补标 ${geoN} 条；没识别出的 ${miss} 条没进）`);
+    if(!out.length){ toast(sel.scope === 'only' ? '所选地区里没有识别出的条目' : '还没有识别出的条目，先点「开始测地区」'); return; }
+    copyText(formatLines(groupByRegion(out)).join('\n'), `已按地区导出 ${out.length} 条（实测 ${out.length - geoN} 条 + 注册地补标 ${geoN} 条；没识别出的 ${miss} 条没进${filtered ? `；所选范围外 ${filtered} 条没进` : ''}）`);
   }
   async function genLocLink(){
     // 合成映射与导出口径一致：注册地补标（未被延迟打脸的）打底、
     // 实测覆盖——实测优先；suspect 不进。映射只存在页面里，POST 给
     // /save 存进 KV 换短链（服务端只认映射本身，见 _locmap.js）。
+    // v1.35：连同有效期（locTtl：7/30/90/180/365 天或 0=永久）与地区
+    // 范围（locScope + 勾中的地区）一起发过去，服务端按这两项分码、
+    // 分记录、分别定过期；导出按钮用的也是同一套地区选择。
     const map = {};
     for(const ip in geoLoc){ const g = geoLoc[ip]; if(g && !g.suspect && g.cc) map[ip] = g.cc; }
     for(const ip in realLoc){ if(realLoc[ip] && realLoc[ip].cc) map[ip] = realLoc[ip].cc; }
     if(!Object.keys(map).length){ toast('还没有识别出的条目，先点「开始测地区」'); return; }
+    const ttl = Number(($('locTtl') && $('locTtl').value) || 30);
+    const sel = locScopeSelection();
+    if(sel.scope === 'only' && !sel.regions.length){ toast('只出所选地区时，先在下面勾至少一个地区'); return; }
     const btn = $('btnLocLink');
     btn.disabled = true;
     try{
       const r = await fetch(new URL('save', location.href).href, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ mode: 'locmap', map, fmt: FMT }),
+        body: JSON.stringify({ mode: 'locmap', map, fmt: FMT, ttl, scope: sel.scope, regions: sel.regions }),
       });
       const d = await r.json().catch(() => null);
       if(!r.ok || !d || !d.url)
         throw new Error((d && d.error) || ('HTTP ' + r.status));
       $('locLinkUrl').value = d.url;
       $('locLinkRow').style.display = '';
-      toast('订阅链接已生成，30 天有效');
+      const ttlText = ttl === 0 ? '永久有效' : ttl + ' 天有效';
+      const scopeText = sel.scope === 'only' ? '，只含' + sel.regions.map(cc => NAMES[cc] || cc).join('、') : '';
+      $('locLinkNote').textContent = `链接${ttlText}${scopeText}；池子每 2 小时更新、名单跟着刷新，没测过的新 IP 不会进；重新测地区后生成新链接、把软件里的旧链接换掉。`;
+      toast('订阅链接已生成，' + ttlText + scopeText);
     }catch(e){
       toast('生成订阅链接失败：' + ((e && e.message) || e));
     }finally{
@@ -2257,6 +2307,10 @@ $('btnTopLink').addEventListener('click', () =>
   $('btnLocStop').addEventListener('click', () => { locStop = true; });
   $('btnLocExport').addEventListener('click', exportByRealLoc);
   $('btnLocLink').addEventListener('click', genLocLink);
+  $('locScope').addEventListener('change', () => {
+    const pick = $('locRegionPick');
+    pick.style.display = ($('locScope').value === 'only' && pick.querySelectorAll('input').length) ? '' : 'none';
+  });
   $('btnLocCopyLink').addEventListener('click', () => copyText($('locLinkUrl').value, '订阅链接已复制'));
   // 未配置的部署整张卡不显示：先问 /probe，确认配好了才亮出来
   fetch('/probe').then(r => r.json()).then(d => { if(d && d.configured){ $('cLoc').classList.remove('loc-off'); $('btnVerify').style.display = ''; $('verifyRow').style.display = ''; } }).catch(() => {});
