@@ -1,9 +1,10 @@
-// 测地区结果订阅（v1.33）：把访客在浏览器里测出的「IP → 真实地区」
-// 映射存进 KV（SNAP，键 locmap:<短码>，30 天自动过期），订阅链接仍走
-// /s/<短码>.txt——短码是 'm' + 9 位十六进制：'m' 不是十六进制字符，
-// preset 的 10 位纯十六进制短码永不以 m 开头，两个命名空间零碰撞，
-// _preset.js 按码形分流。写入口在 save.js（mode:"locmap"，与 preset
-// 并列，同一套 Origin 校验与限额口径）。
+// 测地区结果订阅（v1.33，v1.35 加有效期自选与地区范围）：把访客在浏览器
+// 里测出的「IP → 真实地区」映射存进 KV（SNAP，键 locmap:<短码>，默认
+// 30 天自动过期；生成时可选 7/90/180/365 天或永久，永久不设过期），
+// 订阅链接仍走 /s/<短码>.txt——短码是 'm' + 9 位十六进制：'m' 不是
+// 十六进制字符，preset 的 10 位纯十六进制短码永不以 m 开头，两个命名
+// 空间零碰撞，_preset.js 按码形分流。写入口在 save.js（mode:"locmap"，
+// 与 preset 并列，同一套 Origin 校验与限额口径）。
 // 拉取时现算（本文件 handleLocmapGet）：拿当前总池 ∩ 映射——只收
 // 映射里有的 IP，地区代码改成映射的，再按地区分组、套用生成时存下
 // 的导出格式（fmt）出名单，与页面「按实测/注册地导出」同口径：序号
@@ -15,6 +16,8 @@ import { loadPool, parseLine, applyFmt, NAMES } from "./_sub_core.js";
 
 export const LOCMAP_CODE_RE = /^m[a-f0-9]{9}$/;
 export const LOCMAP_TTL = 30 * 24 * 3600; // 30 天（秒，KV expirationTtl 口径）
+export const LOCMAP_TTL_DEFAULT_DAYS = 30;
+export const LOCMAP_TTL_MAX_DAYS = 365;
 export const LOCMAP_MAX = 2000;
 // 合法地区集合：订阅端点国家名表（页面 COLO_CC 的取值全在里面）+
 // 注册地数据（data/geo.json）里出现过、名表里没有的 SC（塞舌尔）。
@@ -71,16 +74,65 @@ export function cleanLocmapFmt(raw) {
   return f.trim() === "" ? null : f;
 }
 
+// ── 有效期自选（v1.35）：ttl 入参 → 天数 ──
+// 不传/空 → 默认 30 天；0、"0"、"permanent"、"永久" → 0 天 = 永久
+// （KV 写记录时不带 expirationTtl）；1..365 的整数天数照收；其余
+// （小数、负数、>365、乱字符串）一律非法，调用方回 400。
+export function parseLocmapTtl(raw) {
+  if (raw === undefined || raw === null || raw === "") return { ok: true, days: LOCMAP_TTL_DEFAULT_DAYS };
+  if (raw === 0 || raw === "0" || raw === "permanent" || raw === "永久") return { ok: true, days: 0 };
+  const s = String(raw).trim();
+  if (!/^\d+$/.test(s)) return { ok: false };
+  const n = Number(s);
+  if (!Number.isInteger(n) || n < 1 || n > LOCMAP_TTL_MAX_DAYS) return { ok: false };
+  return { ok: true, days: n };
+}
+// 天数 → KV expirationTtl（秒）：永久回 null，调用方写记录时不带过期。
+export function locmapTtlSeconds(days) {
+  return days === 0 ? null : days * 24 * 3600;
+}
+export function locmapTtlLabel(days) {
+  return days === 0 ? "永久" : days + " 天";
+}
+
+// ── 地区范围（v1.35）：scope + regions ──
+// scope 省缺/空 → "all"（全部实测地区，老口径）；"only" = 只出 regions
+// 里列的地区；其他值非法。regions 省缺/空数组 → null（不限）；须为
+// 合法地区码数组，去重后按码排序；含非法码或不是数组一律非法。
+// 注意：scope=only 但 regions 为空/未给 = 选了个空集合，调用方应按
+// 非法处理（否则会生成一条永远空的订阅），这里只做形状校验。
+export function cleanLocmapScope(raw) {
+  if (raw === undefined || raw === null || raw === "") return "all";
+  if (raw === "all" || raw === "only") return raw;
+  return null;
+}
+export function cleanLocmapRegions(raw) {
+  if (raw === undefined || raw === null) return { ok: true, regions: null };
+  if (!Array.isArray(raw)) return { ok: false };
+  const set = new Set();
+  for (const v of raw) {
+    if (typeof v !== "string" || !LOCMAP_CCS.has(v)) return { ok: false };
+    set.add(v);
+  }
+  return { ok: true, regions: set.size ? [...set].sort() : null };
+}
+
 // 短码由内容派生（与快照 contentId / preset presetCode 同思路）：
 // 规范化 JSON（条目按 IP 排序、fmt 在内）的 SHA-256 取前 9 位十六
 // 进制、加 'm' 前缀。同一份映射永远同一个码——重复生成直接命中
 // 已存记录、零写入、不计限额。
-export async function locmapCode(map, fmt) {
-  const canon = JSON.stringify({
-    f: fmt || "",
-    m: Object.keys(map).sort().map(ip => [ip, map[ip]]),
-  });
-  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(canon));
+// v1.35：非默认的 ttl/scope/regions 同样进规范化 JSON——同一份映射
+// 选不同有效期或不同地区范围，必须是不同的码、不同的记录；默认
+// 选项（30 天 + 全部地区）不进 JSON，老链接的码一个字不变。
+export async function locmapCode(map, fmt, opts = {}) {
+  const ttlDays = opts.ttlDays === undefined ? LOCMAP_TTL_DEFAULT_DAYS : opts.ttlDays;
+  const scope = opts.scope || "all";
+  const regions = opts.regions || null;
+  const canon = { f: fmt || "", m: Object.keys(map).sort().map(ip => [ip, map[ip]]) };
+  if (ttlDays !== LOCMAP_TTL_DEFAULT_DAYS) canon.t = ttlDays;
+  if (scope !== "all") canon.s = scope;
+  if (regions) canon.r = regions;
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(canon)));
   return "m" + [...new Uint8Array(buf)]
     .map(x => x.toString(16).padStart(2, "0")).join("").slice(0, 9);
 }
@@ -92,12 +144,16 @@ export async function handleLocmapGet(context, code) {
     return new Response("# locmap storage not configured\n", { status: 501, headers });
   const raw = await context.env.SNAP.get("locmap:" + code);
   if (!raw)
-    return new Response("# 链接已过期，请重新测地区生成（测地区结果只保存 30 天）\n", { status: 404, headers });
+    return new Response("# 链接已过期或不存在，请重新测地区生成（测地区结果默认只保存 30 天，选了永久的链接不会过期）\n", { status: 404, headers });
   let rec = null;
   try { rec = JSON.parse(raw); } catch (e) { rec = null; }
   if (!rec || typeof rec !== "object" || Array.isArray(rec)
       || !rec.map || typeof rec.map !== "object" || Array.isArray(rec.map))
     return new Response("# locmap corrupted\n", { status: 500, headers });
+  // v1.35 地区范围：scope=only 时只出记录里 regions 列的地区；老记录
+  // 没 scope/regions 字段按全部地区走，口径不变。
+  const onlyRegions = rec.scope === "only" && Array.isArray(rec.regions) && rec.regions.length
+    ? new Set(rec.regions) : null;
   const url = new URL(context.request.url);
   let pool = null;
   try { pool = await loadPool(context, url.origin, "/data/all.txt"); } catch (e) { pool = null; }
@@ -113,6 +169,7 @@ export async function handleLocmapGet(context, code) {
     const ip = p.addr.replace(/:\d+$/, "");
     const cc = rec.map[ip];
     if (!cc) continue;
+    if (onlyRegions && !onlyRegions.has(cc)) continue;
     const nl = rawLine.replace(/#[A-Z]{2}\d*/, "#" + cc + "1");
     if (seen.has(nl)) continue;
     seen.add(nl);
