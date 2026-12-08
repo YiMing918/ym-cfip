@@ -4,7 +4,7 @@
 // POST /save {mode:"locmap", map, fmt} → {code, url}：把一轮测地区结果
 // （IP → 真实地区映射）存为短链（v1.33），见文件末尾 handleLocmap。
 import { handleSub } from "./_sub_core.js";
-import { validLocmap, cleanLocmapFmt, locmapCode, LOCMAP_TTL } from "./_locmap.js";
+import { validLocmap, cleanLocmapFmt, locmapCode, LOCMAP_TTL_DEFAULT_DAYS, parseLocmapTtl, locmapTtlSeconds, cleanLocmapScope, cleanLocmapRegions } from "./_locmap.js";
 // 快照是定格版（可含本地测通筛选），不随聚合变化；保留 180 天；链接即凭证（内容本就是公开 IP 清单）。
 // id 由内容 SHA-256 派生（同内容同 id）：重复保存直接返回已有链接、零写入，
 // 既省 KV 写额度，也让「同一份清单永远同一个链接」。
@@ -299,14 +299,19 @@ async function handlePreset(context, body, headers) {
   return new Response(JSON.stringify({ code, url }), { headers });
 }
 
-// ── 测地区结果（v1.33）：{mode:"locmap", map:{ip:地区}, fmt} → {code, url} ──
+// ── 测地区结果（v1.33，v1.35 加有效期自选与地区范围）：
+// {mode:"locmap", map, fmt, ttl, scope, regions} → {code, url, ttlDays, scope} ──
 // 页面把一轮测地区的结果（实测 + 注册地补标合成的 IP → 地区映射）存
 // 成短链 /s/<短码>.txt，客户端拉取时由 _locmap.js 拿当前池 ∩ 映射
 // 现算——剪贴板导出是一次性的，订阅链接才能让客户端自动跟着池子
 // 刷新。短码由内容派生（见 _locmap.js locmapCode）：同一份映射永远
-// 同一个码。记录 30 天自动过期（KV expirationTtl）：测地区结果本来
-// 就只对当时的线路有意义，过期删掉不占地方；链接过期后拉取回 404
-// 并写明「请重新测地区生成」。
+// 同一个码。有效期默认 30 天自动过期（KV expirationTtl）：测地区结果
+// 本来就只对当时的线路有意义，过期删掉不占地方；v1.35 起生成时可自选
+// 7/90/180/365 天或永久（ttl: 天数，0/"permanent" = 永久，永久不设过期），
+// 选了非默认有效期或地区范围的，短码与默认选项的不同、记录分开存。
+// 地区范围默认全部实测地区；scope:"only" + regions:[US,JP] 时订阅只出
+// 所选地区（scope=only 但 regions 为空按非法整单 400，免得生成一条
+// 永远空的订阅）。链接过期后拉取回 404 并写明「请重新测地区生成」。
 // 限额与快照/预设同口径：独立计数文档 rl:locmap:<北京时间日期>，
 // 全站每日最多 200 个新映射、单 IP 100 个，先占额再写对象、失败退还。
 async function handleLocmap(context, body, headers) {
@@ -314,27 +319,46 @@ async function handleLocmap(context, body, headers) {
     return new Response(JSON.stringify({ error: "invalid map（映射无效：须为 1–2000 条「公网 IPv4 → 合法地区代码」）" }), { status: 400, headers });
   const map = body.map;
   const fmt = cleanLocmapFmt(body.fmt);
-  const code = await locmapCode(map, fmt);
+  const ttlParsed = parseLocmapTtl(body.ttl);
+  if (!ttlParsed.ok)
+    return new Response(JSON.stringify({ error: "invalid ttl（有效期无效：须为 7/30/90/180/365 天或永久）" }), { status: 400, headers });
+  const ttlDays = ttlParsed.days;
+  const scope = cleanLocmapScope(body.scope);
+  if (scope === null)
+    return new Response(JSON.stringify({ error: "invalid scope（地区范围无效：须为全部实测地区或只出所选地区）" }), { status: 400, headers });
+  const regionsParsed = cleanLocmapRegions(body.regions);
+  if (!regionsParsed.ok)
+    return new Response(JSON.stringify({ error: "invalid regions（所选地区无效：须为合法地区代码数组）" }), { status: 400, headers });
+  const regions = regionsParsed.regions;
+  if (scope === "only" && !regions)
+    return new Response(JSON.stringify({ error: "invalid regions（只出所选地区时，须至少选一个地区）" }), { status: 400, headers });
+  const code = await locmapCode(map, fmt, { ttlDays, scope, regions });
   const url = new URL("/s/" + code + ".txt", context.request.url).href;
   const key = "locmap:" + code;
+  const ttlOpts = locmapTtlSeconds(ttlDays) === null ? undefined : { expirationTtl: locmapTtlSeconds(ttlDays) };
+  const record = { v: 1, created: Date.now(), fmt, map, ttl: ttlDays, scope, regions };
   // 同一份映射已存过：新鲜（≤24 小时）直接返回已有短码，不写 KV、
   // 不计限额；超过一天则顺手续期重写（同内容同码，仍不计限额）——
-  // 免得积极重测的访客手里那条链接在第 30 天悄悄过期。
+  // 免得积极重测的访客手里那条链接在第 30 天悄悄过期。续期用记录
+  // 自带的有效期（老记录没 ttl 字段按默认 30 天），永久记录续期
+  // 同样不带过期。
   const existingRaw = await context.env.SNAP.get(key);
   if (existingRaw) {
     let rec = null;
     try { rec = JSON.parse(existingRaw); } catch (e) { rec = null; }
     const age = rec && rec.created ? Date.now() - rec.created : Infinity;
     if (age <= 24 * 3600e3)
-      return new Response(JSON.stringify({ code, url }), { headers });
+      return new Response(JSON.stringify({ code, url, ttlDays, scope }), { headers });
+    const oldTtl = rec && Number.isInteger(rec.ttl) ? rec.ttl : LOCMAP_TTL_DEFAULT_DAYS;
+    const oldOpts = locmapTtlSeconds(oldTtl) === null ? undefined : { expirationTtl: locmapTtlSeconds(oldTtl) };
     try {
-      await context.env.SNAP.put(key,
-        JSON.stringify({ v: 1, created: Date.now(), fmt, map }),
-        { expirationTtl: LOCMAP_TTL });
+      const renewed = { v: 1, created: Date.now(), fmt: rec && "fmt" in rec ? rec.fmt : fmt, map: rec && rec.map ? rec.map : map, ttl: oldTtl, scope: rec && rec.scope ? rec.scope : "all", regions: rec && rec.regions ? rec.regions : null };
+      if (oldOpts) await context.env.SNAP.put(key, JSON.stringify(renewed), oldOpts);
+      else await context.env.SNAP.put(key, JSON.stringify(renewed));
     } catch (e) {
       return new Response(JSON.stringify({ error: "save failed, please retry（保存失败，请重试）" }), { status: 502, headers });
     }
-    return new Response(JSON.stringify({ code, url }), { headers });
+    return new Response(JSON.stringify({ code, url, ttlDays: oldTtl, scope: rec && rec.scope ? rec.scope : "all" }), { headers });
   }
   const ip = context.request.headers.get("cf-connecting-ip") || "unknown";
   const day = new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);
@@ -369,12 +393,11 @@ async function handleLocmap(context, body, headers) {
     return new Response(JSON.stringify({ error: "daily save limit reached（今日生成次数已达上限，明天再来）" }), { status: 429, headers });
   }
   try {
-    await context.env.SNAP.put(key,
-      JSON.stringify({ v: 1, created: Date.now(), fmt, map }),
-      { expirationTtl: LOCMAP_TTL });
+    if (ttlOpts) await context.env.SNAP.put(key, JSON.stringify(record), ttlOpts);
+    else await context.env.SNAP.put(key, JSON.stringify(record)); // 永久：不带过期
   } catch (e) {
     await release();
     return new Response(JSON.stringify({ error: "save failed, please retry（保存失败，请重试）" }), { status: 502, headers });
   }
-  return new Response(JSON.stringify({ code, url }), { headers });
+  return new Response(JSON.stringify({ code, url, ttlDays, scope }), { headers });
 }
