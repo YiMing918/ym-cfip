@@ -14,6 +14,8 @@
 //   mode=random        随机抽取（缺省质量优先源序）
 //   stack=6            IPv6 池（此时 regions/ms/mbps 不适用，可用 n/carrier）
 //   group=best|full|extra|sw|all  数据分组（缺省 all 合并总表；与页面分组对应）
+//   pool=relay         中转 IP 池（/data/relay.txt，第三方中转/反代；其余筛选
+//                      参数同口径；缺省或非法值忽略本参数、按原有池走，不报错）
 //   ui=12              建议客户端更新间隔（小时，写响应头）
 // 参数非法（ms/mbps 非数字、ports/mode/group/stack 取值不在枚举内、n/rn
 // 为负）时返回 400 并注明哪个参数错了，不再静默忽略或悄悄给空结果。
@@ -179,6 +181,11 @@ export async function handleSub(context) {
   if (q.get("stack") !== null && q.get("stack") !== "6") return badParam("stack");
   const group = q.get("group") || "all";
   if (!["best", "full", "extra", "sw", "all"].includes(group)) return badParam("group");
+  // pool=relay：改读中转 IP 池，其余筛选（地区/数量/门槛/运营商/端口/取数）
+  // 逻辑与默认池完全一致。缺省或非法值不 400、直接忽略本参数按原池走——
+  // 与 group 的严格口径不同：pool 是 v1.36 新增参数，老链接与拼错的链接
+  // 都必须保持原行为（向后兼容优先）。
+  const useRelay = q.get("pool") === "relay";
   const fmtRaw = q.get("fmt");
   // fmt= 空串等同未传：空模板进 applyFmt 会把每行名字替换光、只剩裸地址
   // （v1.18 及以前的静默错：参数在但为空 → 节点名全丢且不报错）
@@ -190,7 +197,7 @@ export async function handleSub(context) {
   // stack=6 在 regions/ms/mbps/ports/rn 校验之前就直接返回，带着非法
   // 参数的 IPv6 订阅链接会被悄悄当合法链接用。
   const regionsRaw = q.get("regions");
-  const regionTokens = (regionsRaw !== null ? regionsRaw : (group === "sw" ? "SW" : "JP,US"))
+  const regionTokens = (regionsRaw !== null ? regionsRaw : (useRelay || group !== "sw" ? "JP,US" : "SW"))
     .split(",").map(s => s.trim().toUpperCase()).filter(Boolean);
   // regions 格式校验：每项必须是两位地区代码（SW 三网专区同为两字母）
   if (!regionTokens.length || regionTokens.some(cc => !/^[A-Z]{2}$/.test(cc)))
@@ -233,7 +240,7 @@ export async function handleSub(context) {
       return new Response(applyFmt(out, fmt).join("\n") + "\n", { headers });
     }
 
-    const pool = await loadPool(context, url.origin, `/data/${group}.txt`);
+    const pool = await loadPool(context, url.origin, useRelay ? "/data/relay.txt" : `/data/${group}.txt`);
     if (pool === null)
       return new Response("# data unavailable\n", { status: 502, headers });
     const byRegion = {};
