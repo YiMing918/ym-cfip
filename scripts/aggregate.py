@@ -103,6 +103,10 @@ SOURCES_LOOSE = [
      "url": "https://raw.githubusercontent.com/yuanxiawan/cfipv4db/refs/heads/main/cfip.txt"},
     {"name": "ahang39 优选", "tag": "ahang39",
      "url": "https://raw.githubusercontent.com/ahang39/router/refs/heads/main/all.txt"},
+    {"name": "Lancelot 扫描", "tag": "Lancelot",
+     "url": "https://raw.githubusercontent.com/LancelotRar/best-cf-ips/main/best-cf-ip-scanned-top100.txt"},
+    {"name": "luckyops 测速", "tag": "luckyops",
+     "url": "https://raw.githubusercontent.com/luckyops/cf-pool/main/add.txt"},
 ]
 
 CC_WHITELIST = set("""CN HK TW JP KR SG US GB DE FR NL CA AU IN ID TH VN PH MY AE AR OM KW QA SA EG ZA NG KE BR MX CL PE CO NZ CH SE NO DK FI PL ES IT PT IE BE AT CZ GR TR IL RU UA KZ UZ TM KH LA MM BD PK LK NP PA CR DO GT HN SV NI PR GU VI AS MP UM AL AD AG AO AI AQ AT AW AX AZ BA BB BF BG BH BI BJ BL BM BN BO BQ BS BT BV BW BY BZ CC CD CG CI CK CM CV CW CX CY DJ DM DZ EC EE ER ET FJ FK FM FO GA GD GE GF GH GI GL GM GN GP GQ GS GT GW GY HM HR HT HU IM IO IQ IS JE JM JO KG KI KM KN KP KY LB LC LI LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MN MO MQ MR MT MU MV MW MZ NA NC NE NF NU PF PG PM PN PS PW PY RE RO RS RW SB SC SD SH SI SJ SK SL SM SN SO SR SS ST SX SY SZ TC TD TF TG TJ TK TL TO TT TZ UG UY VC VG VU WF WS YE YT ZM ZW""".split())
@@ -716,8 +720,10 @@ def _tag_of(line):
 def load_baseline():
     """读取上一轮已发布产物作为兜底基线；首次运行（无产物）时全为空。"""
     base = {"best": [], "full": [], "extra_by_tag": {}, "sw_by_tag": {},
-            "v6_by_tag": {}, "domains_by_short": {},
-            "prev_total": 0, "prev_v6": 0, "prev_domains": 0}
+            "v6_by_tag": {}, "domains_by_short": {}, "relay_by_tag": {},
+            "warp": [],
+            "prev_total": 0, "prev_v6": 0, "prev_domains": 0,
+            "prev_relay": 0}
     for key in ("best", "full"):
         base[key] = [_strip_number(ln) for ln in _read_pub_lines(f"{key}.txt")]
     for fname, slot in (("extra.txt", "extra_by_tag"), ("sw.txt", "sw_by_tag")):
@@ -732,6 +738,12 @@ def load_baseline():
         short = lab.rsplit("·", 1)[-1].strip() if "·" in lab else ""
         base["domains_by_short"].setdefault(short, []).append(
             (dom.strip(), lab.strip()))
+    # 中转池按标签归属（与 extra/sw 同口径）；WARP 池行不编号、整文件沿用
+    relay_lines = _read_pub_lines("relay.txt")
+    for ln in relay_lines:
+        base["relay_by_tag"].setdefault(_tag_of(ln), []).append(
+            _strip_number(ln))
+    base["warp"] = [_strip_number(ln) for ln in _read_pub_lines("warp.txt")]
     prev_meta = None
     meta_file = DATA / "meta.json"
     if meta_file.exists():
@@ -747,6 +759,7 @@ def load_baseline():
     base["prev_total"] = _prev("total", len(_read_pub_lines("all.txt")))
     base["prev_v6"] = _prev("v6_total", len(all6_lines))
     base["prev_domains"] = _prev("domains_total", len(dom_lines))
+    base["prev_relay"] = _prev("relay_total", len(relay_lines))
     # 跨轮状态（总池保护连续触发计数 + 各源连续兜底计数）：meta.json 在
     # 保护冻结轮不会重写，状态必须单独落盘，否则冻结轮读到的永远是旧计数
     state = {"guard_streak": 0, "fb": {}}
@@ -788,12 +801,13 @@ def _loose_fallback(base, tag):
 POOL_FLOOR = 5  # 总池绝对地板：本轮总数低于此数永不发布（见 main 守卫）
 
 
-def _pool_drops(base, total, v6_total, domains_total):
+def _pool_drops(base, total, v6_total, domains_total, relay_total=0):
     """返回跌幅超 20% 的池子 [(名称, 上轮, 本轮)]；上轮为 0 时不判定。"""
     drops = []
     for name, prev, new in (("总池", base["prev_total"], total),
                             ("IPv6 池", base["prev_v6"], v6_total),
-                            ("域名池", base["prev_domains"], domains_total)):
+                            ("域名池", base["prev_domains"], domains_total),
+                            ("中转池", base.get("prev_relay", 0), relay_total)):
         if prev > 0 and new < prev * 0.8:
             drops.append((name, prev, new))
     return drops
@@ -828,6 +842,8 @@ V6_SOURCES = [
      "url": "https://bestcf.tools12345.com/nirevil/ipv6.txt"},
     {"name": "Joname IPv6", "tag": "Joname",
      "url": "https://raw.githubusercontent.com/joname1/BestCFip/refs/heads/main/ipv6.txt"},
+    {"name": "MingYu IPv6", "tag": "MingYu",
+     "url": "https://raw.githubusercontent.com/ymyuuu/IPDB/refs/heads/main/BestCF/bestcfv6.txt"},
 ]
 V6_RE = re.compile(r"\[([0-9a-fA-F:]+)\]:(\d+)")
 DOMAIN_SOURCES = [
@@ -875,7 +891,42 @@ CADENCE = {
     "Joname IPv6": "约 4 小时更新", "ahang39 优选": "不定期 · 随源站",
     "优选域名（甬哥）": "不定期 · 随源站", "优选域名（秋名山）": "不定期 · 随源站",
     "优选域名（Senflare）": "不定期 · 随源站", "优选域名（IRCF）": "不定期 · 随源站",
+    "Lancelot 扫描": "约 6 小时更新", "luckyops 测速": "每日更新",
+    "MingYu IPv6": "每小时更新",
+    "中转IP · CM打包": "每日 08:00", "中转IP · IPDB优选": "每小时",
+    "中转验证池 · Xiaobei09": "每日多轮", "中转IP · 天诚实测": "每日 5 次",
+    "WARP优选（BestCF）": "不定期 · 随源站",
 }
+# ---------- 中转IP池（v1.36 新增） ----------
+# 与官方池完全分开的一类：条目是第三方中转/反代服务器（阿里云 / AWS /
+# DigitalOcean 等 VPS），IP 不在 Cloudflare 官方段内，靠它们把流量转进
+# CF。官方池的源全是 CF 段扫描，这类整类此前不在覆盖内。四个来源的
+# 行格式各不相同，解析函数按 kind 分派（见 parse_relay_* 一组）；
+# 共同口径：只收非 CF 官方段（_is_cf_ip 为真的一律剔除，官方段归官方
+# 池）、合法全球单播、地区以来源标注为准（本站不实测中转落地）。
+RELAY_SOURCES = [
+    {"name": "中转IP · CM打包", "tag": "CM中转", "kind": "zipcm",
+     "url": "https://zip.cm.edu.kg/all.txt"},
+    {"name": "中转IP · IPDB优选", "tag": "IPDB中转", "kind": "ipdb",
+     "url": "https://ipdb.api.030101.xyz/?type=bestproxy&country=true"},
+    {"name": "中转验证池 · Xiaobei09", "tag": "小贝验证", "kind": "xiaobei",
+     "url": "https://raw.githubusercontent.com/Xiaobei09/proxyip/main/data/valid/all.txt"},
+    {"name": "中转IP · 天诚实测", "tag": "天诚中转", "kind": "autosub",
+     "url": "https://api.soso.sryze.cc/AutoSubFBot.txt"},
+]
+# Xiaobei09 已验证池只收代理常用 TLS 端口（其余端口多为源站自测残留）
+RELAY_PORT_WHITELIST = {443, 8443, 2053, 2083, 2087, 2096}
+# Xiaobei09 单源贡献上限：该池全量可达数万条，只取存活率最高的一截
+XIAOBEI_CAP = 25000
+
+# WARP 池（v1.36 新增）：Cloudflare WARP 官方接入端点（BestCF 整理），
+# 裸 IP / 域名行，统一补 443 端口；与 IP 池性质不同，单独成池、行不编号
+WARP_SOURCES = [
+    "https://bestcf.tools12345.com/WARP/WARP-MINI-443.txt",
+    "https://bestcf.tools12345.com/WARP/WARP-MINI.txt",
+]
+WARP_NAME = "WARP优选（BestCF）"
+
 DOM_RE = re.compile(r"^(?=.{4,253}$)(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$", re.I)
 
 
@@ -959,6 +1010,119 @@ def parse_v6(text, tag):
         carrier = CARRIER_RE.search(line)
         label = tag + (f"·{carrier.group(1)}" if carrier else "")
         out.append(f"[{m.group(1).lower()}]:{m.group(2)} [{label}]")
+    return out
+
+
+# ---------- 中转IP池解析（v1.36） ----------
+# 四个源行格式各异，共同把关在 _relay_ok：合法全球单播 + 非内网/特殊段
+# + 非 CF 官方段。地区码一律须落在 CC_WHITELIST 内才收（防源站乱标）。
+
+def _relay_ok(ip, port):
+    return (valid_ipv4(ip) and valid_port(str(port))
+            and not PRIVATE_RE.match(ip) and not _is_cf_ip(ip))
+
+
+def parse_relay_zipcm(text, tag):
+    """zip.cm 打包：`IP:端口#地区`，# 后实测多为两位代码，也兼容中文国名
+    （CN_NAME2CC / extract_cc 兜底识别）。"""
+    out = []
+    for raw in text.splitlines():
+        line = ZW_RE.sub("", raw.strip())
+        m = LOOSE_RE.match(line)
+        if not m:
+            continue
+        ip, port = m.group(1), m.group(2)
+        if not _relay_ok(ip, port):
+            continue
+        cc = extract_cc(line[m.end():].lstrip("#"), tag)
+        if cc:
+            out.append(f"{ip}:{port}#{cc} [{tag}]")
+    return out
+
+
+def parse_relay_ipdb(text, tag):
+    """IPDB bestproxy：`IP#CC`，无端口，按其口径补 443。"""
+    out = []
+    for raw in text.splitlines():
+        line = ZW_RE.sub("", raw.strip())
+        m = re.match(rf"^({IPV4})#([A-Z]{{2}})\b", line)
+        if not m:
+            continue
+        ip, cc = m.group(1), m.group(2)
+        if cc in CC_WHITELIST and _relay_ok(ip, 443):
+            out.append(f"{ip}:443#{cc} [{tag}]")
+    return out
+
+
+def parse_relay_xiaobei(text, tag):
+    """Xiaobei09 已验证池：`IP:端口#<国旗>CC←入口-运营商-延迟-速度-…-U<NN>`。
+    取国旗后的两位国家码；端口只收 RELAY_PORT_WHITELIST；按 U（7 天
+    存活率）降序、解析不到 U 的排最后；截断到 XIAOBEI_CAP 条。"""
+    rows = []
+    for raw in text.splitlines():
+        line = ZW_RE.sub("", raw.strip())
+        m = LOOSE_RE.match(line)
+        if not m:
+            continue
+        ip, port = m.group(1), m.group(2)
+        if int(port) not in RELAY_PORT_WHITELIST:
+            continue
+        if not _relay_ok(ip, port):
+            continue
+        tail = line[m.end():]
+        cm = re.search(r"([A-Z]{2})←", tail) or re.search(r"\b([A-Z]{2})\b", tail)
+        if not cm or cm.group(1) not in CC_WHITELIST:
+            continue
+        um = re.search(r"-U(\d+)\s*$", line)
+        u = int(um.group(1)) if um else -1
+        rows.append((u, f"{ip}:{port}#{cm.group(1)} [{tag}]"))
+    rows.sort(key=lambda r: -r[0])
+    return [ln for _, ln in rows[:XIAOBEI_CAP]]
+
+
+def parse_relay_autosub(text, tag):
+    """天诚 AutoSubFBot：`IP:端口#CC›colo…` 混合池（官方段与中转混排），
+    # 后两位即地区码；只收非 CF 段（CF 段官方池已有天诚源，不重复收）。"""
+    out = []
+    for raw in text.splitlines():
+        line = ZW_RE.sub("", raw.strip())
+        m = re.match(rf"^({IPV4}):(\d+)#([A-Z]{{2}})(?=$|[›>])", line)
+        if not m:
+            continue
+        ip, port, cc = m.group(1), m.group(2), m.group(3)
+        if cc in CC_WHITELIST and _relay_ok(ip, port):
+            out.append(f"{ip}:{port}#{cc} [{tag}]")
+    return out
+
+
+RELAY_PARSERS = {"zipcm": parse_relay_zipcm, "ipdb": parse_relay_ipdb,
+                 "xiaobei": parse_relay_xiaobei, "autosub": parse_relay_autosub}
+
+
+def parse_warp(text):
+    """WARP 端点：裸 IPv4 / 域名行（个别行自带端口时保留），统一成
+    `端点:端口#WARP [WARP优选 · BestCF]`，无端口一律补 443。"""
+    out = []
+    for raw in text.splitlines():
+        line = ZW_RE.sub("", raw.strip())
+        if not line or line.startswith(("#", "//")):
+            continue
+        host = line.split()[0].split("#", 1)[0]
+        port = "443"
+        if ":" in host:
+            h, _, p = host.rpartition(":")
+            if p.isdigit():
+                host, port = h, p
+        if re.fullmatch(IPV4, host):
+            if not valid_ipv4(host) or PRIVATE_RE.match(host):
+                continue
+        else:
+            host = host.lower().rstrip(".")
+            if not DOM_RE.match(host):
+                continue
+        if not valid_port(port):
+            continue
+        out.append(f"{host}:{port}#WARP [WARP优选 · BestCF]")
     return out
 
 
@@ -1442,6 +1606,106 @@ def main():
                                "file": "data/domains.txt",
                                "note": f"{len(DOMAIN_SOURCES)} 个域名源聚合去重，本轮解析筛除 {screened} 个"}
 
+    # 中转IP池（v1.36）：非 CF 官方段的第三方中转服务器，四源逐个拉取、
+    # 单源异常不拖垮整轮；抓取失败/为空沿用上轮该标签基线（与 IPv6 池
+    # 同机制）。合并去重后按 (地区, IP, 端口) 排序。绝不并入总池——
+    # 官方池是 CF 段实测口径，中转条目地区为来源标注、本站未实测，
+    # 混池会把两套口径搅在一起（前端按独立类目展示）。
+    relay_all = []
+    relay_used = {}
+    for src in RELAY_SOURCES:
+        text, used_url = fetch(src["url"])
+        lines, lines_in = [], 0
+        if text is not None:
+            lines_in = len(text.splitlines())
+            try:
+                lines = RELAY_PARSERS[src["kind"]](text, src["tag"])
+            except Exception as exc:  # noqa: BLE001 — 单源解析异常不拖垮整轮
+                print(f"[warn] relay parse failed {src['name']}: {exc}",
+                      file=sys.stderr)
+                lines = []
+        used_fb = False
+        if not lines and fb_allowed(src["name"]):
+            fb = baseline["relay_by_tag"].get(src["tag"])
+            if fb:
+                lines, used_fb = list(fb), True
+                fallbacks.append(src["name"])
+        relay_all.extend(lines)
+        relay_used[src["tag"]] = len(lines)
+        note = "中转IP源（非 CF 官方段，第三方中转服务器）"
+        if used_fb:
+            note += "；本轮抓取失败/为空，已沿用上轮数据"
+        elif text is None:
+            note += "；本轮抓取失败"
+        elif not lines:
+            note += "；本轮抓取成功但解析为 0 条（源可能改版或内容为空）"
+        meta_sources.append({"name": src["name"], "url": used_url,
+                             "ok": not used_fb and text is not None,
+                             **({"fallback_streak": fb_use(src["name"])}
+                                if used_fb else {}),
+                             "lines_in": lines_in,
+                             "lines_used": len(lines),
+                             "note": note})
+    relay_all = dedupe(relay_all)
+
+    def _relay_key(line):
+        m = re.match(r"^(\d+)\.(\d+)\.(\d+)\.(\d+):(\d+)#([A-Z]{2})", line)
+        if not m:
+            return ("", (0, 0, 0, 0), 0)
+        return (m.group(6),
+                tuple(int(m.group(i)) for i in range(1, 5)),
+                int(m.group(5)))
+
+    relay_all.sort(key=_relay_key)
+    groups["relay"] = relay_all
+    regions_relay = {}
+    for line in relay_all:
+        m = re.search(r"#([A-Z]{2})\b", line)
+        if m:
+            regions_relay[m.group(1)] = regions_relay.get(m.group(1), 0) + 1
+    regions_relay = dict(sorted(regions_relay.items(), key=lambda kv: -kv[1]))
+    meta_groups["relay"] = {
+        "name": "中转IP", "count": len(relay_all), "file": "data/relay.txt",
+        "note": (f"非 Cloudflare 官方段的第三方中转/反代服务器（借道它们的"
+                 f" IP 把流量转进 CF），地区为来源标注、本站未实测；四源"
+                 f"合并去重：CM打包 {relay_used.get('CM中转', 0)} / "
+                 f"IPDB优选 {relay_used.get('IPDB中转', 0)} / "
+                 f"Xiaobei09 验证池 {relay_used.get('小贝验证', 0)} / "
+                 f"天诚实测 {relay_used.get('天诚中转', 0)}"
+                 f"（各源去重前条数）")}
+
+    # WARP 池（v1.36）：两份 BestCF 端点文件合并去重；整轮抓空时沿用
+    # 上轮 data/warp.txt 全量基线（行不编号，落盘时单独处理）。
+    warp_lines, warp_in, warp_url = [], 0, WARP_SOURCES[0]
+    for u in WARP_SOURCES:
+        text, used_url = fetch(with_twin(u))
+        if text is None:
+            continue
+        warp_in += len(text.splitlines())
+        warp_url = used_url
+        try:
+            warp_lines.extend(parse_warp(text))
+        except Exception as exc:  # noqa: BLE001 — 单文件异常不拖垮整轮
+            print(f"[warn] warp parse failed {u}: {exc}", file=sys.stderr)
+    warp_lines = dedupe(warp_lines)
+    warp_fb = False
+    if not warp_lines and baseline["warp"] and fb_allowed(WARP_NAME):
+        warp_lines, warp_fb = list(baseline["warp"]), True
+        fallbacks.append(WARP_NAME)
+    groups["warp"] = warp_lines
+    meta_sources.append({"name": WARP_NAME, "url": warp_url,
+                         "ok": not warp_fb and warp_in > 0,
+                         **({"fallback_streak": fb_use(WARP_NAME)}
+                            if warp_fb else {}),
+                         "lines_in": warp_in,
+                         "lines_used": len(warp_lines),
+                         "note": "WARP 官方接入端点（BestCF 整理两份文件合并）"
+                                 + ("；本轮抓取失败/为空，已沿用上轮数据"
+                                    if warp_fb else "")})
+    meta_groups["warp"] = {"name": "WARP端点", "count": len(warp_lines),
+                            "file": "data/warp.txt",
+                            "note": "Cloudflare WARP 官方接入端点，供 WARP 客户端导入，与 IP 池分开"}
+
     # 总池保护：任一池较上轮跌幅 >20% 时先保留上轮产物、本轮不覆盖写出。
     # 只告警不报错：工作流后续的提交步会因无改动自然跳过，保活步照常执行。
     # 但保护不能永久冻结：跌幅连续两轮成立，说明上游缩水已成常态（基线就是
@@ -1475,7 +1739,8 @@ def main():
                           "total": total_all}, ensure_ascii=False))
         sys.exit(1)
 
-    drops = _pool_drops(baseline, total_all, len(v6_all), len(domains))
+    drops = _pool_drops(baseline, total_all, len(v6_all), len(domains),
+                        len(relay_all))
     guard_streak = 0
     if drops:
         guard_streak = int(agg_state.get("guard_streak") or 0) + 1
@@ -1501,8 +1766,11 @@ def main():
     (DATA / "top.txt").write_text("\n".join(number_lines(top_lines)) + "\n",
                                   encoding="utf-8")
     for key, lines in groups.items():
+        # WARP 行自带 #WARP 标记、不走地区编号（编号逻辑会给它误加
+        # #IPv6 序号），原样落盘；其余池与既往口径一致
+        body = lines if key == "warp" else number_lines(lines)
         (DATA / f"{key}.txt").write_text(
-            "\n".join(number_lines(lines)) + "\n", encoding="utf-8")
+            "\n".join(body) + "\n", encoding="utf-8")
     (DATA / "all6.txt").write_text("\n".join(number_lines(v6_all)) + "\n",
                                    encoding="utf-8")
     (DATA / "domains.txt").write_text("\n".join(domains) + "\n",
@@ -1524,7 +1792,8 @@ def main():
     history.insert(0, {"at": generated_at, "total": len(groups["all"]),
                        "v6": len(v6_all),
                        "regions": len([k for k in regions if k != "SW"]),
-                       "domains": len(domains)})
+                       "domains": len(domains),
+                       "relay": len(relay_all)})
     hist_file.write_text(json.dumps(history[:30], ensure_ascii=False, indent=1),
                          encoding="utf-8")
 
@@ -1534,9 +1803,12 @@ def main():
         "total": len(groups["all"]),
         "v6_total": len(v6_all),
         "domains_total": len(domains),
+        "relay_total": len(relay_all),
+        "warp_total": len(warp_lines),
         "domains_screened": screened,
         "groups": meta_groups,
         "regions": regions,
+        "regions_relay": regions_relay,
         "sources": meta_sources,
         "fallback_sources": fallbacks,
         "pool_guard_streak": guard_streak,
@@ -1548,7 +1820,7 @@ def main():
     # 注册地补标数据（v1.32）：失败不影响主流程——异常时不覆盖
     # data/geo.json，沿用上一轮的（页面对缺失条目按「未知」处理）。
     try:
-        geo_n = write_geo_json(groups["all"])
+        geo_n = write_geo_json(groups["all"] + groups["relay"])
         print(f"[geo] 注册地补标：非 CF 段 {geo_n} 条已写入 data/geo.json")
     except Exception as exc:  # noqa: BLE001
         print(f"[warn] 注册地补标生成失败，保留上轮 geo.json：{exc}",
