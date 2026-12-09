@@ -127,7 +127,7 @@ footer a{color:var(--acc2);text-decoration:none}
   </div>
 </header>
 <nav id="qnav">
-  <a href="#cTop" data-tab="top">🏆 今日推荐</a><a href="#cGen" data-tab="gen">①② 选 IP</a><a href="#cSub" data-tab="sub">③ 订阅</a><a href="#cDom" data-tab="dom">④ 域名</a><a href="#cV6" data-tab="v6">⑤ IPv6</a><a href="#cBig" data-tab="big">⑥ 大池</a><a href="#cLinks" data-tab="links">直链</a><a href="#cSrc" data-tab="src">来源</a><a href="#cNote" data-tab="note">说明</a>
+  <a href="#cTop" data-tab="top">🏆 今日推荐</a><a href="#cGen" data-tab="gen">①② 选 IP</a><a href="#cSub" data-tab="sub">③ 订阅</a><a href="#cDom" data-tab="dom">④ 域名</a><a href="#cV6" data-tab="v6">⑤ IPv6</a><a href="#cRelay" data-tab="relay">🔀 中转IP</a><a href="#cBig" data-tab="big">⑥ 大池</a><a href="#cLinks" data-tab="links">直链</a><a href="#cSrc" data-tab="src">来源</a><a href="#cNote" data-tab="note">说明</a>
 </nav>
 
 <div class="card">
@@ -353,6 +353,79 @@ footer a{color:var(--acc2);text-decoration:none}
   </div>
   <div class="stats" id="v6stats" style="margin:8px 0 0"></div>
   <div class="v6box scrollbox" id="v6box" style="margin-top:10px;max-height:264px"></div>
+</div>
+
+<div class="card">
+  <h3>🔀 中转 IP 池（第三方中转 / 反代） <span class="tag" id="relaycount"></span></h3>
+  <div class="note">这批和上面几个池子<b>不是一回事</b>：它们是第三方搭的<b>中转 / 反代服务器</b>，不在 Cloudflare 官方地址段内，作用是把你的流量转进 Cloudflare。先说清三点：<b>① 地区是发布方标注的</b>，中转里有 anycast（全球任播）的，实际落地可能和标注不同——标着「美国」的，你连上可能落到香港；想知道真落哪，以下面的「本地可用检测」和③的「检测地区」实测为准。<b>② 你的流量要经过别人的服务器</b>，对方理论上看得到你连了哪些地址，<b>重要账号（银行、支付、主邮箱等）别走这批</b>，风险自担。<b>③ 这批不由本站实测维护</b>，可用性波动比官方段大，失效了等发布方更新或换下一批。下面按地区生成清单、本地检测、存快照、订阅的用法与主池一致。这份清单和主清单一样有<b>三件套</b>：本地可用检测、清单测速（双测取低、可按延迟排序）、测地区；其中测地区是<b>两轨</b>——能实连读到机房的算实测，读不到的用 IP 注册地补标，分开标、分开计数，补标不冒充实测。</div>
+  <div class="stats" id="relaystats" style="margin:8px 0 0"></div>
+  <div class="links" style="margin-top:8px">
+    <div>中转 IP 池全量直链 <a href="data/relay.txt" target="_blank" rel="noopener" id="relayFileLink">data/relay.txt</a><button class="pbtn" data-link="data/relay.txt">复制直链</button></div>
+  </div>
+  <div class="rgrid" id="relayRgrid" style="margin-top:10px"></div>
+  <div class="ctrl">
+    <label>每个地区最多 <input type="number" id="relayPerN" min="1" value="30" style="width:84px"> 个</label>
+    <button class="btn primary" id="btnRelayGen">生成清单</button>
+    <span class="selinfo" id="relaySelInfo">点「生成清单」从中转池按所选地区取数（池文件只拉一次、解析一次，之后生成不再重复拉）。</span>
+  </div>
+  <div class="toolbar">
+    <button class="btn primary" id="btnRelayCopy" disabled>复制清单</button>
+    <button class="btn" id="btnRelayDl" disabled>下载 .txt</button>
+    <button class="btn" id="btnRelayTest" disabled>⚡ 本地可用检测</button>
+    <button class="btn" id="btnRelayStop" style="display:none">停止检测</button>
+    <button class="btn" id="btnRelaySpeed" disabled>⚡ 清单测速（双测取低）</button>
+    <button class="btn" id="btnRelaySpeedStop" style="display:none">停止测速</button>
+    <button class="btn" id="btnRelaySort" disabled>按延迟排序</button>
+    <button class="btn" id="btnRelaySnap" disabled>📌 存为快照订阅</button>
+    <span class="selinfo" id="relayTestInfo"></span>
+  </div>
+  <div class="ctrl" id="relaySnapRow" style="display:none">
+    <input id="relaySnapUrl" readonly>
+    <button class="btn primary" id="btnRelaySnapCopy">复制快照链接</button>
+  </div>
+  <div class="tblwrap scrollbox" style="max-height:52vh"><table>
+    <thead><tr><th>#</th><th>地址（点地址复制整行）</th><th>发布方标注地区</th><th>类型 / 来源</th><th>本地延迟</th></tr></thead>
+    <tbody id="relayRows"></tbody>
+  </table></div>
+  <div class="note" id="relayTestNote" style="margin-top:8px"></div>
+  <div id="relayLocBox" style="display:none">
+    <h3 style="margin-top:16px">🌏 测地区（实测落地 + 注册地补标）</h3>
+    <div class="note">与③的「检测地区」同一套办法、同一口径，只是测的是<b>这份中转清单</b>，结果与③互不相干：给每个 IP 临时挂一个本站域名下的子域名实连、读 Cloudflare 的 trace 机房，读到的算<b>实测</b>；中转服务器多半读不到机房，读不到的用聚合时查好的 <b>IP 注册地</b>补标——行里带「注册地」标签、摘要分开计数，<b>补标不冒充实测</b>；补标里延迟与注册地明显对不上的会标出来、且不进导出。识别出的条目可按识别地区重排改名<b>导出</b>，或存成<b>快照订阅</b>（快照口径、保留 180 天；实时按地区刷新的那种短链只认总池，中转 IP 不在总池里，这边不用那个）。没配测地区令牌的部署整块不显示。</div>
+    <div class="ctrl">
+      <button class="btn primary" id="btnRLoc">🌏 开始测地区</button>
+      <button class="btn" id="btnRLocStop" style="display:none">停止</button>
+      <button class="btn" id="btnRLocExport" disabled>按实测/注册地导出</button>
+      <button class="btn" id="btnRLocSnap" disabled>📌 按实测/注册地存快照订阅</button>
+      <button class="btn" id="btnRLocRetry" style="display:none">重试未识别</button>
+      <span class="selinfo" id="rlocinfo">对当前中转清单（上面生成的结果）逐个测实测落地；清单为空时先生成清单。</span>
+    </div>
+    <div class="ctrl">
+      <label>地区范围 <select id="relayLocScope">
+        <option value="all" selected>全部实测地区</option>
+        <option value="only">只出所选地区</option>
+      </select></label>
+      <span id="relayLocRegionPick" style="display:none"></span>
+    </div>
+    <div class="ctrl" id="relayLocSnapRow" style="display:none">
+      <input id="relayLocSnapUrl" readonly>
+      <button class="btn primary" id="btnRLocSnapCopy">复制快照链接</button>
+    </div>
+    <div id="relayLocList" style="margin-top:8px"></div>
+  </div>
+  <h3 style="margin-top:16px">中转池订阅（自动更新）</h3>
+  <div class="ctrl">
+    <input id="relaySubUrl" readonly>
+    <button class="btn primary" id="btnRelaySubCopy">复制订阅链接</button>
+  </div>
+  <div class="note">有效期口径与主订阅一致：这是<b>实时链接</b>，客户端每次拉取都按当前中转池、你上面勾的地区与每地区数量现算，<b>不过期</b>；改了勾选或数量，回来重新复制一条。链接内容是中转池，和主订阅的总池互不相干。</div>
+  <h3 style="margin-top:16px">🌀 WARP 端点优选 <span class="tag" id="warpcount"></span></h3>
+  <div class="note">WARP 官方端点的优选结果，量少、就这一小批：给 WARP 客户端（官方 App / wgcf / warp-cli 等）填「端点 / Endpoint」时用，挑一个你本地连着快的填进去即可，不是拿来当普通节点清单订阅的。</div>
+  <div class="ctrl">
+    <button class="btn" id="btnWarpCopy">复制全部端点</button>
+    <button class="btn" data-link="data/warp.txt">复制直链</button>
+    <span class="selinfo" id="warpinfo"></span>
+  </div>
+  <div class="v6box scrollbox" id="warpbox" style="margin-top:10px;max-height:264px">加载中…</div>
 </div>
 
 <div class="card">
@@ -1417,7 +1490,7 @@ $('btnBigSnap').addEventListener('click', async () => {
 $('btnBigSnapCopy').addEventListener('click', () => copyText($('bigSnapUrl').value, '已复制快照订阅链接'));
 
 // ===== 卡片折叠（移动端默认收起次要卡片）=====
-const TABMAP = { gen: ['cGen', 'cList'], top: ['cTop'], sub: ['cSub', 'cLoc'], dom: ['cDom'], v6: ['cV6'], big: ['cBig'], links: ['cLinks', 'cRaw'], src: ['cSrc'], note: ['cNote'] };
+const TABMAP = { gen: ['cGen', 'cList'], top: ['cTop'], sub: ['cSub', 'cLoc'], dom: ['cDom'], v6: ['cV6'], relay: ['cRelay'], big: ['cBig'], links: ['cLinks', 'cRaw'], src: ['cSrc'], note: ['cNote'] };
 function activateTab(name){
   if(!TABMAP[name]) name = 'top';
   const show = new Set(TABMAP[name]);
@@ -1436,7 +1509,7 @@ function initTabs(){
   activateTab(start);
 }
 function initCards(){
-  const ids = ['cTop', 'cGen', 'cList', 'cSub', 'cLoc', 'cDom', 'cV6', 'cBig', 'cLinks', 'cRaw', 'cSrc', 'cNote'];
+  const ids = ['cTop', 'cGen', 'cList', 'cSub', 'cLoc', 'cDom', 'cV6', 'cRelay', 'cBig', 'cLinks', 'cRaw', 'cSrc', 'cNote'];
   document.querySelectorAll('.card').forEach((card, i) => {
     if(ids[i]) card.id = ids[i];
     const h3 = card.querySelector('h3');
@@ -1610,6 +1683,228 @@ $('btnTopDl').addEventListener('click', () => {
 });
 $('btnTopLink').addEventListener('click', () =>
   copyText(new URL('data/top.txt', location.href).href, '已复制今日推荐直链'));
+// ===== 🔀 中转 IP 池（第三方中转/反代，v1.36）=====
+// 与主池隔离的自包含实现：自己的池缓存、地区选择、结果与延迟表，只复用
+// 全站通用的 parseLine / probe / formatLines / copyText 与 save 存快照模式，
+// 不碰 POOL / RESULT / lat / selected 等主池全局，两个类目互不影响。
+// relay.txt 可能上万行：首次生成时拉一次、按地区索引一次，之后生成直接
+// 用缓存索引，不重复拉取解析；本地检测只测生成出的清单，不测全池。
+let relayPoolCache = null; // {lines, byRegion}
+const relaySelected = new Set();
+let relayResult = [];
+const relayLat = {}; // addr -> ms|-1|-2（本类目自己的表；分类口径借 probe 写的 latKind）
+let relayTesting = false;
+async function loadRelayPool(){
+  if(relayPoolCache) return relayPoolCache;
+  const r = await fetch('data/relay.txt?t=' + Date.now());
+  if(!r.ok) throw new Error('http ' + r.status);
+  const lines = (await r.text()).split('\n').map(s => s.trim()).filter(Boolean);
+  const byRegion = {};
+  lines.forEach(l => { const p = parseLine(l); (byRegion[p.region] = byRegion[p.region] || []).push(l); });
+  relayPoolCache = { lines, byRegion };
+  return relayPoolCache;
+}
+function relayLatHtml(addr){
+  const v = relayLat[addr];
+  if(v === undefined) return '<span class="lat" style="color:var(--dim)">未测</span>';
+  if(v === -1) return '<span class="lat bad">超时</span>';
+  if(v === -2) return '<span class="lat bad">异常</span>';
+  if(latKind[addr] === 'hs') return `<span class="lat mid" title="握手计时：浏览器建不起真连接，这是握手摸到服务器的耗时，只作相对比较">握手 ${v} ms</span>`;
+  return `<span class="lat ${v < 200 ? 'good' : v < 600 ? 'mid' : 'bad'}">${v} ms</span>`;
+}
+function renderRelayTable(){
+  $('relayRows').innerHTML = relayResult.map((l, i) => {
+    const p = parseLine(l);
+    return `<tr><td style="color:var(--dim)">${i + 1}</td>` +
+      `<td class="addr" data-rline="${l.replace(/"/g, '&quot;')}" title="点击复制整行">${p.addr}</td>` +
+      `<td><span class="region">${p.region}</span> <span class="tag">${NAMES[p.region] || ''}</span></td>` +
+      `<td class="tag">${esc(p.tag)}</td><td id="relayLat${i}">${relayLatHtml(p.addr)}</td></tr>`;
+  }).join('');
+  document.querySelectorAll('#relayRows .addr').forEach(el =>
+    el.addEventListener('click', () => copyText(el.dataset.rline, '已复制：' + el.dataset.rline)));
+  const has = relayResult.length > 0;
+  $('btnRelayCopy').disabled = !has; $('btnRelayDl').disabled = !has;
+  $('btnRelayTest').disabled = !has; $('btnRelaySnap').disabled = !has;
+  $('btnRelaySpeed').disabled = !has;
+  $('btnRelaySort').disabled = !(has && Object.keys(relayLat).length);
+}
+async function relayGenerate(){
+  if(!relaySelected.size){ toast('先勾至少一个地区'); return; }
+  $('btnRelayGen').disabled = true;
+  try{
+    const { byRegion } = await loadRelayPool();
+    const n = parseInt($('relayPerN').value, 10);
+    const out = [];
+    Object.keys(byRegion).sort().forEach(cc => {
+      if(!relaySelected.has(cc)) return;
+      const lines = byRegion[cc];
+      out.push(...(isNaN(n) ? lines : lines.slice(0, Math.max(0, n))));
+    });
+    relayResult = out;
+    for(const k of Object.keys(relayLat)) delete relayLat[k];
+    $('relayTestNote').textContent = '';
+    $('relayTestInfo').textContent = '';
+    renderRelayTable();
+    toast(`已生成中转清单 ${relayResult.length} 条`);
+  }catch(e){ toast('中转池加载失败，稍后再试'); }
+  $('btnRelayGen').disabled = false;
+}
+async function relayTest(){
+  const lines = relayResult.slice();
+  if(!lines.length || relayTesting) return;
+  relayTesting = true;
+  $('btnRelayTest').disabled = true; $('btnRelayStop').style.display = '';
+  let idx = 0, doneN = 0, okN = 0, okTrue = 0, hsN = 0, rstN = 0, deadN = 0;
+  const total = lines.length;
+  async function worker(){
+    while(idx < total && relayTesting){
+      const i = idx++;
+      const p = parseLine(lines[i]);
+      relayLat[p.addr] = await probe(p.addr, 5000);
+      if(relayLat[p.addr] >= 0) okN++;
+      const kd = latKind[p.addr];
+      if(kd === 'ok') okTrue++; else if(kd === 'hs') hsN++; else if(kd === 'rst') rstN++; else deadN++;
+      doneN++;
+      const cell = $(`relayLat${i}`);
+      if(cell) cell.innerHTML = relayLatHtml(p.addr);
+      if(doneN % 5 === 0 || doneN === total)
+        $('relayTestNote').textContent = `本地检测中… ${doneN}/${total}（超时 5 秒，口径与主站一致）`;
+    }
+  }
+  await Promise.all(Array.from({length: 8}, worker));
+  const was = relayTesting; relayTesting = false;
+  $('relayTestNote').textContent = !was
+    ? `本地检测已停止（测了 ${doneN}/${total} 条）`
+    : `本地检测完成：可用 ${okN}/${total}（真连通 ${okTrue} · 握手可达 ${hsN}）｜异常（太快，多半被重置）${rstN} · 超时 ${deadN}。可用只代表你本地连得上这台中转服务器，不代表落地地区与标注一致。`;
+  $('btnRelayTest').disabled = false; $('btnRelayStop').style.display = 'none';
+  renderRelayTable();
+}
+function relayRegionStatText(lines){
+  const by = {};
+  lines.forEach(l => { const p = parseLine(l); const o = by[p.region] = by[p.region] || { n: 0, ok: 0 };
+    o.n++; if(relayLat[p.addr] !== undefined && relayLat[p.addr] >= 0) o.ok++; });
+  return Object.keys(by).sort().map(cc => `${NAMES[cc] || cc} 共 ${by[cc].n} 条 · 通 ${by[cc].ok}`).join(' ｜ ');
+}
+let relaySpeeding = false;
+async function relaySpeedTest(){
+  // 与主清单测速（runTest）同口径：逐条 probe2 双测取低、超时 5 秒、
+  // 8 路并发；只是状态写本类目的 relayLat、渲染本类目的表，不碰 RESULT/lat。
+  const lines = relayResult.slice();
+  if(!lines.length || relaySpeeding) return;
+  relaySpeeding = true;
+  $('btnRelaySpeed').disabled = true; $('btnRelaySpeedStop').style.display = '';
+  let doneN = 0, idx = 0;
+  const total = lines.length;
+  async function worker(){
+    while(idx < total && relaySpeeding){
+      const i = idx++;
+      const p = parseLine(lines[i]);
+      relayLat[p.addr] = await probe2(p.addr, 5000);
+      doneN++;
+      const cell = $(`relayLat${i}`);
+      if(cell) cell.innerHTML = relayLatHtml(p.addr);
+      if(doneN % 5 === 0 || doneN === total)
+        $('relayTestNote').textContent = `清单测速中… ${doneN}/${total}（每条双测取低值）`;
+    }
+  }
+  await Promise.all(Array.from({length: 8}, worker));
+  const was = relaySpeeding; relaySpeeding = false;
+  $('relayTestNote').textContent = !was
+    ? `清单测速已停止（测了 ${doneN}/${total} 条）`
+    : `清单测速完成（共 ${total} 条，双测取低，浏览器握手计时，仅作相对比较）；${relayRegionStatText(lines)}`;
+  $('btnRelaySpeed').disabled = false; $('btnRelaySpeedStop').style.display = 'none';
+  renderRelayTable();
+}
+function relaySubUrl(){
+  const base = new URL('sub.txt', location.href).href;
+  const parts = ['pool=relay', 'regions=' + [...relaySelected].sort().join(',')];
+  const n = parseInt($('relayPerN').value, 10);
+  if(!isNaN(n) && n > 0) parts.push('n=' + n);
+  return base + '?' + parts.join('&');
+}
+function refreshRelaySub(){
+  const el = $('relaySubUrl'); if(!el) return;
+  el.value = relaySelected.size ? relaySubUrl() : '';
+}
+function renderRelayChips(){
+  const rr = (META && META.regions_relay) || {};
+  const codes = Object.keys(rr).sort((a, b) => rr[b] - rr[a]);
+  $('relayRgrid').innerHTML = codes.map(cc =>
+    `<span class="rchip${relaySelected.has(cc) ? ' on' : ''}" data-rcc="${cc}">${cc} ${NAMES[cc] || ''}<span class="cnt">${rr[cc]}</span></span>`).join('');
+  document.querySelectorAll('#relayRgrid .rchip').forEach(el =>
+    el.addEventListener('click', () => {
+      const cc = el.dataset.rcc;
+      relaySelected.has(cc) ? relaySelected.delete(cc) : relaySelected.add(cc);
+      renderRelayChips(); refreshRelaySub();
+    }));
+}
+let WARP_LINES = [];
+function initRelay(){
+  if(!META) return;
+  const rr = META.regions_relay || {};
+  Object.keys(rr).forEach(cc => relaySelected.add(cc)); // 默认全选，数量由「每地区最多 N 个」控制
+  $('relaycount').textContent = `（${META.relay_total || 0} 条）`;
+  const top = Object.entries(rr).sort((a, b) => b[1] - a[1]).slice(0, 8);
+  $('relaystats').innerHTML = `<span class="chip">共 <b>${META.relay_total || 0}</b> 条</span>` +
+    top.map(([cc, n]) => `<span class="chip">${NAMES[cc] || cc} ${cc} <b>${n}</b></span>`).join('') +
+    (Object.keys(rr).length > 8 ? `<span class="chip">共 <b>${Object.keys(rr).length}</b> 个地区</span>` : '');
+  $('relayFileLink').textContent = new URL('data/relay.txt', location.href).href;
+  renderRelayChips();
+  refreshRelaySub();
+  // WARP 端点文件小，类目初始化时直接拉来渲染
+  fetch('data/warp.txt?t=' + Date.now()).then(r => { if(!r.ok) throw new Error('http ' + r.status); return r.text(); })
+    .then(t => {
+      WARP_LINES = t.split('\n').map(s => s.trim()).filter(Boolean);
+      $('warpbox').textContent = WARP_LINES.join('\n');
+      $('warpcount').textContent = `（${WARP_LINES.length} 个）`;
+      $('warpinfo').textContent = `共 ${WARP_LINES.length} 个端点`;
+    })
+    .catch(() => { $('warpbox').textContent = 'WARP 端点加载失败，稍后刷新重试，或点上面的直链直接看。'; });
+}
+$('btnRelayGen').addEventListener('click', relayGenerate);
+$('relayPerN').addEventListener('input', refreshRelaySub);
+$('btnRelayCopy').addEventListener('click', () =>
+  copyText(formatLines(relayResult).join('\n'), `已复制中转清单 ${relayResult.length} 条`));
+$('btnRelayDl').addEventListener('click', () => {
+  const blob = new Blob([formatLines(relayResult).join('\n') + '\n'], {type: 'text/plain'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = 'ym-cfip-relay.txt'; a.click();
+  URL.revokeObjectURL(a.href);
+});
+$('btnRelayTest').addEventListener('click', relayTest);
+$('btnRelayStop').addEventListener('click', () => { relayTesting = false; });
+$('btnRelaySpeed').addEventListener('click', relaySpeedTest);
+$('btnRelaySpeedStop').addEventListener('click', () => { relaySpeeding = false; });
+$('btnRelaySort').addEventListener('click', () => {
+  relayResult.sort((a, b) => {
+    const va = relayLat[parseLine(a).addr], vb = relayLat[parseLine(b).addr];
+    return (va === undefined || va < 0 ? 1e9 : va) - (vb === undefined || vb < 0 ? 1e9 : vb);
+  });
+  renderRelayTable(); toast('已按本地延迟排序');
+});
+$('btnRelaySnap').addEventListener('click', async () => {
+  if(!relayResult.length){ toast('先生成中转清单，再存快照'); return; }
+  $('btnRelaySnap').disabled = true;
+  try{
+    const r = await fetch(new URL('save', location.href).href, {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ text: formatLines(relayResult).join('\n') }),
+    });
+    const j = await r.json().catch(() => null);
+    if(!r.ok || !j || !j.url) throw (j && j.error) || 0;
+    $('relaySnapUrl').value = j.url;
+    $('relaySnapRow').style.display = '';
+    toast(`已存中转快照订阅：${relayResult.length} 条`);
+  }catch(e){ toast(typeof e === 'string' ? `存快照失败：${e}` : '存快照失败，稍后再试'); }
+  $('btnRelaySnap').disabled = false;
+});
+$('btnRelaySnapCopy').addEventListener('click', () => copyText($('relaySnapUrl').value, '已复制快照链接'));
+$('btnRelaySubCopy').addEventListener('click', () => {
+  if(!$('relaySubUrl').value){ toast('先勾至少一个地区'); return; }
+  copyText($('relaySubUrl').value, '已复制中转池订阅链接');
+});
+$('btnWarpCopy').addEventListener('click', () =>
+  copyText(WARP_LINES.join('\n'), `已复制 ${WARP_LINES.length} 个 WARP 端点`));
 (async () => {
   const T = '?t=' + Date.now();
   async function getText(path){ const r = await fetch(path + T); if(!r.ok) throw new Error('http ' + r.status); return r.text(); }
@@ -1635,11 +1930,16 @@ $('btnTopLink').addEventListener('click', () =>
   $('links').innerHTML =
     `<div>🏆 今日推荐 Top 20（前 20 名，${META.top ? META.top.count : 20} 条） <a href="data/top.txt" target="_blank" rel="noopener">${new URL('data/top.txt', location.href).href}</a>` +
     `<button class="pbtn" data-link="data/top.txt">复制</button></div>` +
-    Object.entries(META.groups || {}).map(([k, g]) =>
+    Object.entries(META.groups || {}).filter(([k]) => k !== 'relay' && k !== 'warp').map(([k, g]) =>
     `<div>${esc(g.name)}（${g.count} ${k === 'domains' ? '个' : '条'}） <a href="${esc(g.file)}" target="_blank" rel="noopener">${new URL(g.file, location.href).href}</a>` +
     `<button class="pbtn" data-link="${esc(g.file)}">复制</button></div>`).join('') +
     `<div>IPv6 池（${META.v6_total || 0} 条） <a href="data/all6.txt" target="_blank" rel="noopener">${new URL('data/all6.txt', location.href).href}</a>` +
-    `<button class="pbtn" data-link="data/all6.txt">复制</button></div>`;
+    `<button class="pbtn" data-link="data/all6.txt">复制</button></div>` +
+    `<div>🔀 中转 IP 池（${META.relay_total || 0} 条） <a href="data/relay.txt" target="_blank" rel="noopener">${new URL('data/relay.txt', location.href).href}</a>` +
+    `<button class="pbtn" data-link="data/relay.txt">复制</button></div>` +
+    `<div>🌀 WARP 端点（${META.warp_total || 0} 条） <a href="data/warp.txt" target="_blank" rel="noopener">${new URL('data/warp.txt', location.href).href}</a>` +
+    `<button class="pbtn" data-link="data/warp.txt">复制</button></div>`;
+  initRelay();
   const RAW_LINKS = [
     ['实测源 · 高速优选', 'https://ips.gaoji.uk/best_ips.txt', '整点更新'],
     ['实测源 · 全部可用', 'https://ips.gaoji.uk/full_ips.txt', '整点更新'],
@@ -2314,6 +2614,288 @@ $('btnTopLink').addEventListener('click', () =>
   $('btnLocCopyLink').addEventListener('click', () => copyText($('locLinkUrl').value, '订阅链接已复制'));
   // 未配置的部署整张卡不显示：先问 /probe，确认配好了才亮出来
   fetch('/probe').then(r => r.json()).then(d => { if(d && d.configured){ $('cLoc').classList.remove('loc-off'); $('btnVerify').style.display = ''; $('verifyRow').style.display = ''; } }).catch(() => {});
+
+  // ===== 中转清单测地区（v1.36）：与③同口径、独立状态 =====
+  // 流程照③那套：/probe 临时子域名读 trace（实测）、读不到的用
+  // data/geo.json 注册地补标（两轨分开标、分开计数、补标不冒充实测）、
+  // 延迟交叉校验打脸的补标标出且不进导出。状态（rRealLoc / rLocTested /
+  // rGeoLoc）与③完全分开、互不覆盖；共用的只有无状态帮手：locFetchTrace /
+  // locDeleteIds / loadGeo / geoLatSuspect / ipInCfRanges / locUnknownText /
+  // COLO_CC / locCity。延迟交叉校验的延迟值取中转清单自己的 relayLat
+  // （可用检测/清单测速留下的），不读主清单的 lat。
+  // 「按识别地区订阅」不走 locmap 短链：服务端 handleLocmapGet 只与总池
+  // （all.txt）求交集，中转 IP 不在总池里、生成了也是空名单；这边改走
+  // 快照——把按识别地区重排改名的清单存成快照订阅（与③快照同机制）。
+  let rRealLoc = {};    // ip -> {colo, cc}（只存识别成功的）
+  let rLocTested = [];  // 本轮测过的 {ip, p, colo, notBuilt}
+  let rLocByIp = new Map(); // ip -> {line, p, ports}
+  let rGeoLoc = {};     // ip -> {cc, org, suspect}（本轮补标结果）
+  let rLocRunning = false, rLocStop = false;
+  function rLocLatencyMs(ip){
+    const ent = rLocByIp.get(ip);
+    const ports = ent && ent.ports && ent.ports.length ? ent.ports : ['443'];
+    let best = null;
+    for(const port of ports){
+      const v = relayLat[ip + ':' + port];
+      if(typeof v === 'number' && v >= 0 && (best === null || v < best)) best = v;
+    }
+    return best;
+  }
+  async function rLocTraceRetry(host, port){
+    // 与 locTraceRetry 同口径（最多读 3 次、间隔递增），只是停止旗换成本类目的
+    let colo = await locFetchTrace(host, port);
+    for(const waitMs of [3000, 6000]){
+      if(colo || rLocStop) break;
+      await new Promise(r => setTimeout(r, waitMs));
+      colo = await locFetchTrace(host, port);
+    }
+    return colo;
+  }
+  async function rLocTraceForPorts(host, ports){
+    for(const port of ports){
+      const colo = await rLocTraceRetry(host, port);
+      if(colo || rLocStop) return colo;
+    }
+    return null;
+  }
+  function rLocApplyGeo(){
+    rGeoLoc = {};
+    if(!geoMap) return;
+    for(const t of rLocTested){
+      if(t.colo || t.notBuilt) continue;   // 实测读到的、没测成的不补标
+      const g = geoMap[t.ip];
+      if(!Array.isArray(g) || !g[0]) continue;
+      rGeoLoc[t.ip] = { cc: g[0], org: g[1] || '',
+                        suspect: geoLatSuspect(g[0], rLocLatencyMs(t.ip)) };
+    }
+  }
+  function rLocApplyResult(ip, p, colo, notBuilt){
+    if(colo && COLO_CC[colo]) rRealLoc[ip] = { colo, cc: COLO_CC[colo] };
+    const ent = { ip, p, colo: colo || null, notBuilt: !!notBuilt };
+    const ix = rLocTested.findIndex(t => t.ip === ip);
+    if(ix >= 0) rLocTested[ix] = ent; else rLocTested.push(ent); // 重试时合并回原行
+  }
+  function rRenderLocList(){
+    if(!rLocTested.length){ $('relayLocList').innerHTML = ''; return; }
+    const rows = rLocTested.map((t) => {
+      const { p, colo } = t;
+      let cell, mis = false;
+      if(t.notBuilt){ cell = '未建成（临时记录没建起来，没测成）'; }
+      else if(colo && COLO_CC[colo]){
+        const cc = COLO_CC[colo];
+        mis = cc !== p.region;
+        cell = `${esc(colo)} ${esc(locCity(colo))} · ${esc(NAMES[cc] || cc)}`;
+      } else if(colo){ cell = `${esc(colo)}（未归类）`; }
+      else if(rGeoLoc[t.ip]){
+        const g = rGeoLoc[t.ip];
+        cell = `<span class="tag">注册地</span> ${esc(NAMES[g.cc] || g.cc)}${g.org ? ' · ' + esc(g.org) : ''}` +
+          (g.suspect ? ' <span class="tag" style="color:var(--bad)">⚠️ 延迟与注册地明显不符</span>' : '');
+      }
+      else cell = '未识别';
+      return `<tr${mis ? ' style="background:rgba(255,80,80,.12)"' : ''}><td class="addr">${esc(p.addr)}</td>` +
+        `<td><span class="region">${esc(p.region)}</span> <span class="tag">${esc(NAMES[p.region] || '')}</span></td>` +
+        `<td>${cell}${mis ? ' <span class="tag" style="color:var(--bad)">⚠️ 与标注不符</span>' : ''}</td></tr>`;
+    }).join('');
+    $('relayLocList').innerHTML = `<div class="tblwrap scrollbox" style="max-height:300px"><table><thead><tr><th>地址</th><th>发布方标注地区</th><th>实测地区</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  }
+  function rLocStats(){
+    let ok = 0, mis = 0, geo = 0, geoSus = 0, unCf = 0, unTp = 0, unOther = 0, nb = 0;
+    for(const t of rLocTested){
+      if(t.notBuilt){ nb++; continue; }
+      if(t.colo && COLO_CC[t.colo]){ ok++; if(COLO_CC[t.colo] !== t.p.region) mis++; }
+      else if(t.colo) unOther++;
+      else if(rGeoLoc[t.ip]){ geo++; if(rGeoLoc[t.ip].suspect) geoSus++; }
+      else if(ipInCfRanges(t.ip)) unCf++;
+      else unTp++;
+    }
+    return { ok, mis, geo, geoSus, unCf, unTp, unOther, nb, total: rLocTested.length };
+  }
+  async function rLocRunBatch(batch, byIp, onDone){
+    // 与 locRunBatch 同口径：一批一清（建 → 等生效 → 读 trace → 立刻删）
+    const r = await fetch('/probe', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ips: batch }) });
+    const data = await r.json().catch(() => null);
+    if(!r.ok || !data || !Array.isArray(data.hosts))
+      throw new Error((data && data.error) || ('建临时记录失败 HTTP ' + r.status));
+    const hostByIp = {}, ids = [];
+    data.hosts.forEach(h => { hostByIp[h.ip] = h.host; if(h.id) ids.push(h.id); });
+    const failedSet = new Set(Array.isArray(data.failed) ? data.failed : []);
+    try{
+      await new Promise(res => setTimeout(res, 4000)); // 等临时域名解析生效
+      let idx = 0;
+      await Promise.all(Array.from({ length: 8 }, async () => {
+        while(idx < batch.length && !rLocStop){
+          const ip = batch[idx++];
+          const ent = byIp.get(ip);
+          const notBuilt = failedSet.has(ip) || !hostByIp[ip];
+          const colo = notBuilt ? null : await rLocTraceForPorts(hostByIp[ip], ent.ports && ent.ports.length ? ent.ports : ['443']);
+          rLocApplyResult(ip, ent.p, colo, notBuilt);
+          onDone();
+        }
+      }));
+    } finally {
+      await locDeleteIds(ids);
+    }
+  }
+  async function rLocRunFlow(ips, byIp, v6n, isRetry){
+    rLocRunning = true; rLocStop = false;
+    $('relayLocSnapRow').style.display = 'none';   // 结果要变了，上一轮的快照链接先收起
+    $('btnRLoc').disabled = true; $('btnRLocRetry').disabled = true;
+    $('btnRLocStop').style.display = '';
+    let doneN = 0;
+    const renderProgress = () => {
+      const st = rLocStats();
+      $('rlocinfo').textContent = `${isRetry ? '重试未识别中' : '测地区中'}… 已测 ${doneN}/${ips.length} · 识别出 ${st.ok} · 与标注不符 ${st.mis}` + (v6n ? `（另跳过 IPv6 ${v6n} 条）` : '');
+    };
+    renderProgress();
+    let errMsg = '';
+    try{
+      for(let i = 0; i < ips.length && !rLocStop; i += 80){
+        await rLocRunBatch(ips.slice(i, i + 80), byIp, () => {
+          doneN++;
+          if(doneN % 10 === 0){ rRenderLocList(); renderProgress(); }
+        });
+        rRenderLocList(); renderProgress();
+      }
+    }catch(e){ errMsg = e.message || String(e); }
+    finally{
+      rLocApplyGeo();   // 实测收尾后统一补标（重试轮同样走这里，合并回算）
+      rLocRunning = false;
+      $('btnRLoc').disabled = false;
+      $('btnRLocStop').style.display = 'none';
+      const noneIdent = Object.keys(rRealLoc).length === 0 &&
+        !Object.values(rGeoLoc).some(g => !g.suspect);
+      $('btnRLocExport').disabled = noneIdent;
+      $('btnRLocSnap').disabled = noneIdent;
+      const st = rLocStats();
+      $('btnRLocRetry').style.display = rLocTested.some(t => !t.colo && !rGeoLoc[t.ip]) ? '' : 'none';
+      $('btnRLocRetry').disabled = false;
+      if(errMsg){
+        $('rlocinfo').textContent = `测地区出错：${errMsg}（已测出的结果保留，临时记录已按批清理）`;
+      } else if(rLocStop){
+        $('rlocinfo').textContent = `已停止：测了 ${doneN}/${ips.length} · 实测识别 ${st.ok} 条 · 注册地补标 ${st.geo} 条 · 与标注不符 ${st.mis} 条` + (st.nb ? ` · 另有 ${st.nb} 条临时记录没建成、没测成` : '') + '（临时记录已按批清理）';
+      } else {
+        $('rlocinfo').textContent = `${isRetry ? '重试完成' : '测地区完成'}：共 ${st.total} 个 IP · 实测识别 ${st.ok} 条 · 注册地补标 ${st.geo} 条 · 未知 ${st.unCf + st.unTp + st.unOther} 条` +
+          (st.mis ? ` · 实测与标注不符 ${st.mis} 条` : '') +
+          (st.geoSus ? ` · 其中 ${st.geoSus} 条延迟与注册地明显不符（已标出，未进导出）` : '') +
+          locUnknownText(st) +
+          (v6n ? ` · 跳过 IPv6 ${v6n} 条` : '') + (st.nb ? ` · 另有 ${st.nb} 条临时记录没建成、没测成` : '') + '（临时记录已按批清理）';
+      }
+      rRenderLocList();
+      rRenderLocRegionPick();
+    }
+  }
+  async function rRunLocTest(){
+    if(rLocRunning) return;
+    if(!relayResult.length){ toast('先生成中转清单，再测地区'); return; }
+    // 按 IP 去重收集（同一 IP 不同端口只测一次）；IPv6 跳过并计数告知
+    const byIp = new Map();
+    let v6n = 0;
+    for(const l of relayResult){
+      const p = parseAny(l);
+      const ip = p.addr.replace(/:\d+$/, '');
+      if(p.addr.startsWith('[') || !/^\d{1,3}(\.\d{1,3}){3}$/.test(ip)){ v6n++; continue; }
+      if(!byIp.has(ip)) byIp.set(ip, { line: l, p, ports: [] });
+      const port = (p.addr.match(/:(\d+)$/) || [])[1];
+      const ent = byIp.get(ip);
+      if(port && !ent.ports.includes(port)) ent.ports.push(port);
+    }
+    const ips = [...byIp.keys()];
+    if(!ips.length){ toast('清单里没有 IPv4 地址，测地区只支持 IPv4'); return; }
+    rLocByIp = byIp;
+    rRealLoc = {}; rLocTested = []; rGeoLoc = {};
+    $('btnRLocRetry').style.display = 'none';
+    rRenderLocList();
+    await loadGeo();   // 注册地数据懒加载（失败当空表，不挡实测流程）
+    await rLocRunFlow(ips, byIp, v6n, false);
+  }
+  async function rRunLocRetry(){
+    if(rLocRunning) return;
+    // 只对「没读到机房、也没补上注册地」的条目再走一遍同一套分批流程
+    const ips = rLocTested.filter(t => !t.colo && !rGeoLoc[t.ip]).map(t => t.ip);
+    if(!ips.length){ toast('没有未识别的条目'); return; }
+    await loadGeo();
+    await rLocRunFlow(ips, rLocByIp, 0, true);
+  }
+  function rLocScopeSelection(){
+    const scope = ($('relayLocScope') && $('relayLocScope').value) || 'all';
+    if(scope !== 'only') return { scope: 'all', regions: null };
+    const regions = [...document.querySelectorAll('#relayLocRegionPick input[type=checkbox]:checked')]
+      .map(c => c.value).filter(Boolean).sort();
+    return { scope: 'only', regions };
+  }
+  function rRenderLocRegionPick(){
+    const pick = $('relayLocRegionPick');
+    if(!pick) return;
+    const ccs = new Set();
+    for(const ip in rRealLoc){ if(rRealLoc[ip] && rRealLoc[ip].cc) ccs.add(rRealLoc[ip].cc); }
+    for(const ip in rGeoLoc){ const g = rGeoLoc[ip]; if(g && !g.suspect && g.cc) ccs.add(g.cc); }
+    if(!ccs.size){ pick.style.display = 'none'; pick.innerHTML = ''; return; }
+    pick.innerHTML = [...ccs].sort().map(cc =>
+      `<label style="margin-right:8px"><input type="checkbox" value="${esc(cc)}" checked> ${esc(NAMES[cc] || cc)}</label>`).join('');
+    pick.style.display = $('relayLocScope').value === 'only' ? '' : 'none';
+  }
+  function rLocRenamed(){
+    // 与③ exportByRealLoc 同口径：实测优先、补标打底（suspect 除外），
+    // 逐条把地区代码换成识别地区；导出与存快照共用这份结果。
+    const sel = rLocScopeSelection();
+    if(sel.scope === 'only' && !sel.regions.length) return { err: '只出所选地区时，先在下面勾至少一个地区' };
+    const onlySet = sel.scope === 'only' ? new Set(sel.regions) : null;
+    const out = [], seen = new Set();
+    let miss = 0, geoN = 0, filtered = 0;
+    for(const l of relayResult){
+      const p = parseAny(l);
+      const ip = p.addr.replace(/:\d+$/, '');
+      const rl = rRealLoc[ip];
+      let cc = rl ? rl.cc : null, fromGeo = false;
+      if(!cc){
+        const g = rGeoLoc[ip];
+        if(g && !g.suspect){ cc = g.cc; fromGeo = true; }
+      }
+      if(!cc){ miss++; continue; }
+      if(onlySet && !onlySet.has(cc)){ filtered++; continue; }
+      const nl = l.replace(/#[A-Z]{2}\d*/, '#' + cc + '1');
+      if(seen.has(nl)) continue;
+      seen.add(nl); out.push(nl);
+      if(fromGeo) geoN++;
+    }
+    return { out, geoN, miss, filtered, scope: sel.scope };
+  }
+  function rExportByRealLoc(){
+    const r = rLocRenamed();
+    if(r.err){ toast(r.err); return; }
+    if(!r.out.length){ toast(r.scope === 'only' ? '所选地区里没有识别出的条目' : '还没有识别出的条目，先点「开始测地区」'); return; }
+    copyText(formatLines(groupByRegion(r.out)).join('\n'), `已按地区导出 ${r.out.length} 条（实测 ${r.out.length - r.geoN} 条 + 注册地补标 ${r.geoN} 条；没识别出的 ${r.miss} 条没进${r.filtered ? `；所选范围外 ${r.filtered} 条没进` : ''}）`);
+  }
+  async function rSnapByRealLoc(){
+    const r = rLocRenamed();
+    if(r.err){ toast(r.err); return; }
+    if(!r.out.length){ toast(r.scope === 'only' ? '所选地区里没有识别出的条目' : '还没有识别出的条目，先点「开始测地区」'); return; }
+    $('btnRLocSnap').disabled = true;
+    try{
+      const resp = await fetch(new URL('save', location.href).href, {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ text: formatLines(groupByRegion(r.out)).join('\n') }),
+      });
+      const j = await resp.json().catch(() => null);
+      if(!resp.ok || !j || !j.url) throw (j && j.error) || 0;
+      $('relayLocSnapUrl').value = j.url;
+      $('relayLocSnapRow').style.display = '';
+      toast(`已存快照订阅：${r.out.length} 条（实测 ${r.out.length - r.geoN} 条 + 注册地补标 ${r.geoN} 条，按识别地区重排改名；快照保留 180 天）`);
+    }catch(e){ toast(typeof e === 'string' ? `存快照失败：${e}` : '存快照失败，稍后再试'); }
+    $('btnRLocSnap').disabled = false;
+  }
+  $('btnRLoc').addEventListener('click', rRunLocTest);
+  $('btnRLocRetry').addEventListener('click', rRunLocRetry);
+  $('btnRLocStop').addEventListener('click', () => { rLocStop = true; });
+  $('btnRLocExport').addEventListener('click', rExportByRealLoc);
+  $('btnRLocSnap').addEventListener('click', rSnapByRealLoc);
+  $('relayLocScope').addEventListener('change', () => {
+    const pick = $('relayLocRegionPick');
+    pick.style.display = ($('relayLocScope').value === 'only' && pick.querySelectorAll('input').length) ? '' : 'none';
+  });
+  $('btnRLocSnapCopy').addEventListener('click', () => copyText($('relayLocSnapUrl').value, '已复制快照链接'));
+  // 与③同一前提：部署没配 /probe 时整块不显示，其他功能零影响
+  fetch('/probe').then(r => r.json()).then(d => { if(d && d.configured) $('relayLocBox').style.display = ''; }).catch(() => {});
 
   renderChips(); updateSelInfo(); generate();
   initCards(); sampleBig();
