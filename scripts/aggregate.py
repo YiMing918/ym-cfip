@@ -894,7 +894,11 @@ CADENCE = {
     "Lancelot 扫描": "约 6 小时更新", "luckyops 测速": "每日更新",
     "MingYu IPv6": "每小时更新",
     "中转IP · CM打包": "每日 08:00", "中转IP · IPDB优选": "每小时",
-    "中转验证池 · Xiaobei09": "每日多轮", "中转IP · 天诚实测": "每日 5 次",
+    "中转IP · 天诚实测": "每日 5 次",
+    "中转IP · NiREvil每日池": "每日更新", "中转IP · 万物社区": "约每日更新",
+    "中转IP · CB验证": "约每日更新", "中转IP · 千启聚合": "随源站",
+    "中转IP · RX扫描": "每周更新", "中转IP · KafeMars": "不定期 · 随源站",
+    "中转IP · LeilaoMi": "约 3 小时更新",
     "WARP优选（BestCF）": "不定期 · 随源站",
 }
 # ---------- 中转IP池（v1.36 新增） ----------
@@ -909,10 +913,101 @@ RELAY_SOURCES = [
      "url": "https://zip.cm.edu.kg/all.txt"},
     {"name": "中转IP · IPDB优选", "tag": "IPDB中转", "kind": "ipdb",
      "url": "https://ipdb.api.030101.xyz/?type=bestproxy&country=true"},
-    {"name": "中转验证池 · Xiaobei09", "tag": "小贝验证", "kind": "xiaobei",
-     "url": "https://raw.githubusercontent.com/Xiaobei09/proxyip/main/data/valid/all.txt"},
+    # Xiaobei09/proxyip 2026-12-11 前后被 GitHub 官方停用（disabled，
+    # violation of terms），兜底 6 轮用满后于 2026-12-12 停用本源。
+    # 万一只是临时停用、申诉恢复：把下面三行取消注释即加回（解析器
+    # parse_relay_xiaobei 与端口白名单都保留未删），无需改其他代码。
+    # {"name": "中转验证池 · Xiaobei09", "tag": "小贝验证", "kind": "xiaobei",
+    #  "url": "https://raw.githubusercontent.com/Xiaobei09/proxyip/main/data/valid/all.txt"},
     {"name": "中转IP · 天诚实测", "tag": "天诚中转", "kind": "autosub",
      "url": "https://api.soso.sryze.cc/AutoSubFBot.txt"},
+    # 以下七源 2026-12-12 全网核查后入源（逐个真拉验过口径：非 CF
+    # 官方段的真中转）。NiREvil 池无地区标注，地区用 GeoLite2 注册地
+    # 补标，标签带「注册地」与来源标注/实测落地明确区分。
+    {"name": "中转IP · NiREvil每日池", "tag": "NiREvil中转·注册地",
+     "kind": "baregeo",
+     "url": "https://raw.githubusercontent.com/arynsr/proxyip-daily/main/proxy-ips.txt"},
+    {"name": "中转IP · 万物社区", "tag": "万物中转", "kind": "barecc",
+     "urls": [("https://raw.githubusercontent.com/wanwushequ/ProxyIP/main/CA.txt", "CA"),
+            ("https://raw.githubusercontent.com/wanwushequ/ProxyIP/main/CH.txt", "CH"),
+            ("https://raw.githubusercontent.com/wanwushequ/ProxyIP/main/DE.txt", "DE"),
+            ("https://raw.githubusercontent.com/wanwushequ/ProxyIP/main/FI.txt", "FI"),
+            ("https://raw.githubusercontent.com/wanwushequ/ProxyIP/main/FR.txt", "FR"),
+            ("https://raw.githubusercontent.com/wanwushequ/ProxyIP/main/GB.txt", "GB"),
+            ("https://raw.githubusercontent.com/wanwushequ/ProxyIP/main/HK.txt", "HK"),
+            ("https://raw.githubusercontent.com/wanwushequ/ProxyIP/main/IN.txt", "IN"),
+            ("https://raw.githubusercontent.com/wanwushequ/ProxyIP/main/JP.txt", "JP"),
+            ("https://raw.githubusercontent.com/wanwushequ/ProxyIP/main/KR.txt", "KR"),
+            ("https://raw.githubusercontent.com/wanwushequ/ProxyIP/main/LV.txt", "LV"),
+            ("https://raw.githubusercontent.com/wanwushequ/ProxyIP/main/NL.txt", "NL"),
+            ("https://raw.githubusercontent.com/wanwushequ/ProxyIP/main/PL.txt", "PL"),
+            ("https://raw.githubusercontent.com/wanwushequ/ProxyIP/main/RU.txt", "RU"),
+            ("https://raw.githubusercontent.com/wanwushequ/ProxyIP/main/SE.txt", "SE"),
+            ("https://raw.githubusercontent.com/wanwushequ/ProxyIP/main/SG.txt", "SG"),
+            ("https://raw.githubusercontent.com/wanwushequ/ProxyIP/main/TW.txt", "TW"),
+            ("https://raw.githubusercontent.com/wanwushequ/ProxyIP/main/US.txt", "US")]},
+    {"name": "中转IP · CB验证", "tag": "CB中转", "kind": "cbjson",
+     "url": "https://raw.githubusercontent.com/CB-X2-Jun/cf-proxyip-lists/main/public/proxyips.json"},
+    {"name": "中转IP · 千启聚合", "tag": "千启中转", "kind": "qianqi",
+     "url": "https://raw.githubusercontent.com/qianqikang900-lang/proxyip/main/proxyip.txt"},
+    {"name": "中转IP · RX扫描", "tag": "RX中转", "kind": "rxcsv",
+     "urls": ["https://raw.githubusercontent.com/rxsweet/scan-proxyip/Master/proxy-scaner/proxy_list/proxyList_AE.txt",
+            "https://raw.githubusercontent.com/rxsweet/scan-proxyip/Master/proxy-scaner/proxy_list/proxyList_AM.txt",
+            "https://raw.githubusercontent.com/rxsweet/scan-proxyip/Master/proxy-scaner/proxy_list/proxyList_AR.txt",
+            "https://raw.githubusercontent.com/rxsweet/scan-proxyip/Master/proxy-scaner/proxy_list/proxyList_AT.txt",
+            "https://raw.githubusercontent.com/rxsweet/scan-proxyip/Master/proxy-scaner/proxy_list/proxyList_AU.txt",
+            "https://raw.githubusercontent.com/rxsweet/scan-proxyip/Master/proxy-scaner/proxy_list/proxyList_BE.txt",
+            "https://raw.githubusercontent.com/rxsweet/scan-proxyip/Master/proxy-scaner/proxy_list/proxyList_BG.txt",
+            "https://raw.githubusercontent.com/rxsweet/scan-proxyip/Master/proxy-scaner/proxy_list/proxyList_BR.txt",
+            "https://raw.githubusercontent.com/rxsweet/scan-proxyip/Master/proxy-scaner/proxy_list/proxyList_CA.txt",
+            "https://raw.githubusercontent.com/rxsweet/scan-proxyip/Master/proxy-scaner/proxy_list/proxyList_CH.txt",
+            "https://raw.githubusercontent.com/rxsweet/scan-proxyip/Master/proxy-scaner/proxy_list/proxyList_CN.txt",
+            "https://raw.githubusercontent.com/rxsweet/scan-proxyip/Master/proxy-scaner/proxy_list/proxyList_CY.txt",
+            "https://raw.githubusercontent.com/rxsweet/scan-proxyip/Master/proxy-scaner/proxy_list/proxyList_CZ.txt",
+            "https://raw.githubusercontent.com/rxsweet/scan-proxyip/Master/proxy-scaner/proxy_list/proxyList_DE.txt",
+            "https://raw.githubusercontent.com/rxsweet/scan-proxyip/Master/proxy-scaner/proxy_list/proxyList_DK.txt",
+            "https://raw.githubusercontent.com/rxsweet/scan-proxyip/Master/proxy-scaner/proxy_list/proxyList_EE.txt",
+            "https://raw.githubusercontent.com/rxsweet/scan-proxyip/Master/proxy-scaner/proxy_list/proxyList_ES.txt",
+            "https://raw.githubusercontent.com/rxsweet/scan-proxyip/Master/proxy-scaner/proxy_list/proxyList_FI.txt",
+            "https://raw.githubusercontent.com/rxsweet/scan-proxyip/Master/proxy-scaner/proxy_list/proxyList_FR.txt",
+            "https://raw.githubusercontent.com/rxsweet/scan-proxyip/Master/proxy-scaner/proxy_list/proxyList_GB.txt",
+            "https://raw.githubusercontent.com/rxsweet/scan-proxyip/Master/proxy-scaner/proxy_list/proxyList_HK.txt",
+            "https://raw.githubusercontent.com/rxsweet/scan-proxyip/Master/proxy-scaner/proxy_list/proxyList_HU.txt",
+            "https://raw.githubusercontent.com/rxsweet/scan-proxyip/Master/proxy-scaner/proxy_list/proxyList_ID.txt",
+            "https://raw.githubusercontent.com/rxsweet/scan-proxyip/Master/proxy-scaner/proxy_list/proxyList_IE.txt",
+            "https://raw.githubusercontent.com/rxsweet/scan-proxyip/Master/proxy-scaner/proxy_list/proxyList_IN.txt",
+            "https://raw.githubusercontent.com/rxsweet/scan-proxyip/Master/proxy-scaner/proxy_list/proxyList_IR.txt",
+            "https://raw.githubusercontent.com/rxsweet/scan-proxyip/Master/proxy-scaner/proxy_list/proxyList_IT.txt",
+            "https://raw.githubusercontent.com/rxsweet/scan-proxyip/Master/proxy-scaner/proxy_list/proxyList_JP.txt",
+            "https://raw.githubusercontent.com/rxsweet/scan-proxyip/Master/proxy-scaner/proxy_list/proxyList_KR.txt",
+            "https://raw.githubusercontent.com/rxsweet/scan-proxyip/Master/proxy-scaner/proxy_list/proxyList_KZ.txt",
+            "https://raw.githubusercontent.com/rxsweet/scan-proxyip/Master/proxy-scaner/proxy_list/proxyList_LT.txt",
+            "https://raw.githubusercontent.com/rxsweet/scan-proxyip/Master/proxy-scaner/proxy_list/proxyList_LV.txt",
+            "https://raw.githubusercontent.com/rxsweet/scan-proxyip/Master/proxy-scaner/proxy_list/proxyList_MD.txt",
+            "https://raw.githubusercontent.com/rxsweet/scan-proxyip/Master/proxy-scaner/proxy_list/proxyList_MU.txt",
+            "https://raw.githubusercontent.com/rxsweet/scan-proxyip/Master/proxy-scaner/proxy_list/proxyList_MX.txt",
+            "https://raw.githubusercontent.com/rxsweet/scan-proxyip/Master/proxy-scaner/proxy_list/proxyList_MY.txt",
+            "https://raw.githubusercontent.com/rxsweet/scan-proxyip/Master/proxy-scaner/proxy_list/proxyList_NL.txt",
+            "https://raw.githubusercontent.com/rxsweet/scan-proxyip/Master/proxy-scaner/proxy_list/proxyList_NZ.txt",
+            "https://raw.githubusercontent.com/rxsweet/scan-proxyip/Master/proxy-scaner/proxy_list/proxyList_PH.txt",
+            "https://raw.githubusercontent.com/rxsweet/scan-proxyip/Master/proxy-scaner/proxy_list/proxyList_PL.txt",
+            "https://raw.githubusercontent.com/rxsweet/scan-proxyip/Master/proxy-scaner/proxy_list/proxyList_PT.txt",
+            "https://raw.githubusercontent.com/rxsweet/scan-proxyip/Master/proxy-scaner/proxy_list/proxyList_RO.txt",
+            "https://raw.githubusercontent.com/rxsweet/scan-proxyip/Master/proxy-scaner/proxy_list/proxyList_RS.txt",
+            "https://raw.githubusercontent.com/rxsweet/scan-proxyip/Master/proxy-scaner/proxy_list/proxyList_RU.txt",
+            "https://raw.githubusercontent.com/rxsweet/scan-proxyip/Master/proxy-scaner/proxy_list/proxyList_SE.txt",
+            "https://raw.githubusercontent.com/rxsweet/scan-proxyip/Master/proxy-scaner/proxy_list/proxyList_SG.txt",
+            "https://raw.githubusercontent.com/rxsweet/scan-proxyip/Master/proxy-scaner/proxy_list/proxyList_SK.txt",
+            "https://raw.githubusercontent.com/rxsweet/scan-proxyip/Master/proxy-scaner/proxy_list/proxyList_TH.txt",
+            "https://raw.githubusercontent.com/rxsweet/scan-proxyip/Master/proxy-scaner/proxy_list/proxyList_TR.txt",
+            "https://raw.githubusercontent.com/rxsweet/scan-proxyip/Master/proxy-scaner/proxy_list/proxyList_TW.txt",
+            "https://raw.githubusercontent.com/rxsweet/scan-proxyip/Master/proxy-scaner/proxy_list/proxyList_UA.txt",
+            "https://raw.githubusercontent.com/rxsweet/scan-proxyip/Master/proxy-scaner/proxy_list/proxyList_US.txt",
+            "https://raw.githubusercontent.com/rxsweet/scan-proxyip/Master/proxy-scaner/proxy_list/proxyList_VN.txt"]},
+    {"name": "中转IP · KafeMars", "tag": "KafeMars中转", "kind": "kafemars",
+     "url": "https://raw.githubusercontent.com/KafeMars/best-ips-domains/main/BestProxyIPs_US"},
+    {"name": "中转IP · LeilaoMi", "tag": "LeilaoMi中转", "kind": "barecc",
+     "urls": [("https://raw.githubusercontent.com/LeilaoMi/cf-proxyip-us/main/docs/all.txt", "US")]},
 ]
 # Xiaobei09 已验证池只收代理常用 TLS 端口（其余端口多为源站自测残留）
 RELAY_PORT_WHITELIST = {443, 8443, 2053, 2083, 2087, 2096}
@@ -1095,8 +1190,99 @@ def parse_relay_autosub(text, tag):
     return out
 
 
+def parse_relay_barecc(text, tag, cc):
+    """分国裸 IP 文件（万物社区 / LeilaoMi）：一行一个 IP、无端口无行内
+    地区，地区取文件名/源定义，端口按反代惯例补 443。"""
+    out = []
+    if cc not in CC_WHITELIST:
+        return out
+    for raw in text.splitlines():
+        ip = ZW_RE.sub("", raw.strip()).split()[0] if raw.strip() else ""
+        if _relay_ok(ip, 443):
+            out.append(f"{ip}:443#{cc} [{tag}]")
+    return out
+
+
+def parse_relay_baregeo(text, tag, lookup):
+    """NiREvil 每日池（arynsr 转载）：裸 IP、无端口无地区。端口补 443；
+    地区用 GeoLite2 注册地补标（lookup 由聚合主流程注入），查不到或
+    不在白名单的丢弃——宁缺毋滥，不给没地区的条目乱标。"""
+    out = []
+    for raw in text.splitlines():
+        ip = ZW_RE.sub("", raw.strip()).split()[0] if raw.strip() else ""
+        if not _relay_ok(ip, 443):
+            continue
+        try:
+            hit = lookup(ip)
+        except Exception:  # noqa: BLE001 — 单个 IP 查询异常不拖垮整批
+            hit = None
+        if hit and hit[0] in CC_WHITELIST:
+            out.append(f"{ip}:443#{hit[0]} [{tag}]")
+    return out
+
+
+def parse_relay_cbjson(text, tag):
+    """CB-X2-Jun 活名单 JSON：对象数组，ip/port/country（出口实测国家）。
+    只收代理常用 TLS 端口（与 Xiaobei09 同一白名单）。"""
+    out = []
+    for obj in json.loads(text):
+        ip, port, cc = obj.get("ip"), obj.get("port"), obj.get("country")
+        if (isinstance(port, int) and port in RELAY_PORT_WHITELIST
+                and cc in CC_WHITELIST and _relay_ok(ip, port)):
+            out.append(f"{ip}:{port}#{cc} [{tag}]")
+    return out
+
+
+def parse_relay_qianqi(text, tag):
+    """千启聚合：`IP:端口#CC-tcpXXms-tlsXXms`，# 后两位即地区码。"""
+    out = []
+    for raw in text.splitlines():
+        line = ZW_RE.sub("", raw.strip())
+        m = re.match(rf"^({IPV4}):(\d+)#([A-Z]{{2}})(?=-|$)", line)
+        if not m:
+            continue
+        ip, port, cc = m.group(1), m.group(2), m.group(3)
+        if cc in CC_WHITELIST and _relay_ok(ip, port):
+            out.append(f"{ip}:{port}#{cc} [{tag}]")
+    return out
+
+
+def parse_relay_rxcsv(text, tag):
+    """RX 扫描分国 CSV：`IP,端口,CC,运营商`。只收代理常用 TLS 端口，
+    怪端口（扫描残留）一律丢弃。"""
+    out = []
+    for raw in text.splitlines():
+        m = re.match(rf"^({IPV4}),(\d+),([A-Z]{{2}}),", raw.strip())
+        if not m:
+            continue
+        ip, port, cc = m.group(1), int(m.group(2)), m.group(3)
+        if (port in RELAY_PORT_WHITELIST and cc in CC_WHITELIST
+                and _relay_ok(ip, port)):
+            out.append(f"{ip}:{port}#{cc} [{tag}]")
+    return out
+
+
+def parse_relay_kafemars(text, tag):
+    """KafeMars BestProxyIPs：中文地区标题行（美国：/新加坡：/日本：）
+    分段，段内裸 IP，端口补 443；# 注释行跳过。"""
+    out, cc = [], None
+    for raw in text.splitlines():
+        line = ZW_RE.sub("", raw.strip())
+        if not line or line.startswith("#"):
+            continue
+        if line.endswith(("：", ":")) and not line[0].isdigit():
+            cc = CN_NAME2CC.get(line.rstrip("：:"))
+            continue
+        ip = line.split()[0]
+        if cc in CC_WHITELIST and _relay_ok(ip, 443):
+            out.append(f"{ip}:443#{cc} [{tag}]")
+    return out
+
+
 RELAY_PARSERS = {"zipcm": parse_relay_zipcm, "ipdb": parse_relay_ipdb,
-                 "xiaobei": parse_relay_xiaobei, "autosub": parse_relay_autosub}
+                 "xiaobei": parse_relay_xiaobei, "autosub": parse_relay_autosub,
+                 "cbjson": parse_relay_cbjson, "qianqi": parse_relay_qianqi,
+                 "rxcsv": parse_relay_rxcsv, "kafemars": parse_relay_kafemars}
 
 
 def parse_warp(text):
@@ -1613,17 +1799,49 @@ def main():
     # 混池会把两套口径搅在一起（前端按独立类目展示）。
     relay_all = []
     relay_used = {}
+    geo_lookup = None  # baregeo 源用，整轮只打开一次
     for src in RELAY_SOURCES:
-        text, used_url = fetch(src["url"])
         lines, lines_in = [], 0
-        if text is not None:
-            lines_in = len(text.splitlines())
-            try:
-                lines = RELAY_PARSERS[src["kind"]](text, src["tag"])
-            except Exception as exc:  # noqa: BLE001 — 单源解析异常不拖垮整轮
-                print(f"[warn] relay parse failed {src['name']}: {exc}",
-                      file=sys.stderr)
-                lines = []
+        text = None
+        if src["kind"] == "barecc":
+            # 分国裸 IP：逐文件拉、地区取源定义；单文件失败不拖垮整源
+            used_url = src["urls"][0][0]
+            got = 0
+            for u, cc in src["urls"]:
+                t, _ = fetch(u)
+                if t is None:
+                    continue
+                got += 1
+                lines_in += len(t.splitlines())
+                lines.extend(parse_relay_barecc(t, src["tag"], cc))
+            text = "" if got else None
+        elif src["kind"] == "rxcsv":
+            used_url = src["urls"][0]
+            got = 0
+            for u in src["urls"]:
+                t, _ = fetch(u)
+                if t is None:
+                    continue
+                got += 1
+                lines_in += len(t.splitlines())
+                lines.extend(parse_relay_rxcsv(t, src["tag"]))
+            text = "" if got else None
+        else:
+            text, used_url = fetch(src["url"])
+            if text is not None:
+                lines_in = len(text.splitlines())
+                try:
+                    if src["kind"] == "baregeo":
+                        if geo_lookup is None:
+                            geo_lookup = _open_geo_lookup()
+                        lines = parse_relay_baregeo(text, src["tag"],
+                                                    geo_lookup)
+                    else:
+                        lines = RELAY_PARSERS[src["kind"]](text, src["tag"])
+                except Exception as exc:  # noqa: BLE001 — 单源异常不拖垮整轮
+                    print(f"[warn] relay parse failed {src['name']}: {exc}",
+                          file=sys.stderr)
+                    lines = []
         used_fb = False
         if not lines and fb_allowed(src["name"]):
             fb = baseline["relay_by_tag"].get(src["tag"])
@@ -1666,13 +1884,13 @@ def main():
     regions_relay = dict(sorted(regions_relay.items(), key=lambda kv: -kv[1]))
     meta_groups["relay"] = {
         "name": "中转IP", "count": len(relay_all), "file": "data/relay.txt",
-        "note": (f"非 Cloudflare 官方段的第三方中转/反代服务器（借道它们的"
-                 f" IP 把流量转进 CF），地区为来源标注、本站未实测；四源"
-                 f"合并去重：CM打包 {relay_used.get('CM中转', 0)} / "
-                 f"IPDB优选 {relay_used.get('IPDB中转', 0)} / "
-                 f"Xiaobei09 验证池 {relay_used.get('小贝验证', 0)} / "
-                 f"天诚实测 {relay_used.get('天诚中转', 0)}"
-                 f"（各源去重前条数）")}
+        "note": ("非 Cloudflare 官方段的第三方中转/反代服务器（借道它们的"
+                 " IP 把流量转进 CF），地区为来源标注、本站未实测"
+                 "（NiREvil 池为注册地补标，标签已注明）；各源合并去重："
+                 + " / ".join(f"{src['name'].split('· ')[-1]} "
+                              f"{relay_used.get(src['tag'], 0)}"
+                              for src in RELAY_SOURCES)
+                 + "（各源去重前条数）")}
 
     # WARP 池（v1.36）：两份 BestCF 端点文件合并去重；整轮抓空时沿用
     # 上轮 data/warp.txt 全量基线（行不编号，落盘时单独处理）。
