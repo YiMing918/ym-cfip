@@ -29,6 +29,7 @@ colo 属于「实测落地」一档（路径相关，换网络可能变），不
 import argparse
 import concurrent.futures
 import csv
+import json
 import ipaddress
 import re
 import socket
@@ -131,6 +132,7 @@ def main(argv=None):
     ap.add_argument("--timeout", type=float, default=12.0)
     ap.add_argument("--top", type=int, default=0, help="只显示最快 N 条")
     ap.add_argument("--csv", help="结果另存 CSV 文件")
+    ap.add_argument("--json", help="结果另存 JSON 文件")
     args = ap.parse_args(argv)
 
     lines = []
@@ -170,6 +172,10 @@ def main(argv=None):
             w.writeheader()
             w.writerows(results)
         print("CSV 已存：" + args.csv)
+    if args.json:
+        with open(args.json, "w", encoding="utf-8") as f:
+            json.dump(results, f, ensure_ascii=False, indent=1)
+        print("JSON 已存：" + args.json)
     return 0 if ok else 1
 
 
