@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: write
+  issues: write
 
 # 定时与手动/看门狗派发可能撞车：同组串行排队，避免两轮同时聚合后裸 push 互相顶掉
 concurrency:
@@ -59,19 +60,20 @@ jobs:
       # 部署工具 wrangler 走仓库锁文件（package-lock.json）钉死版本，不现拉最新版，
       # 避免工具半夜升版把部署顶坏；下面两步与部署步同一条件，没配令牌时一并跳过。
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        if: ${{ env.CLOUDFLARE_API_TOKEN != '' && steps.commit.outputs.changed == 'true' }}
+        if: ${{ env.CLOUDFLARE_API_TOKEN != '' && (steps.commit.outputs.changed == 'true' || github.event_name == 'workflow_dispatch') }}
         with:
           node-version: '22'
       - name: 按锁文件装部署工具
-        if: ${{ env.CLOUDFLARE_API_TOKEN != '' && steps.commit.outputs.changed == 'true' }}
+        if: ${{ env.CLOUDFLARE_API_TOKEN != '' && (steps.commit.outputs.changed == 'true' || github.event_name == 'workflow_dispatch') }}
         run: npm ci --no-audit --no-fund
       - name: 推送部署到 Cloudflare Pages（仅当配了部署令牌）
-        if: ${{ env.CLOUDFLARE_API_TOKEN != '' && steps.commit.outputs.changed == 'true' }}
+        if: ${{ env.CLOUDFLARE_API_TOKEN != '' && (steps.commit.outputs.changed == 'true' || github.event_name == 'workflow_dispatch') }}
         run: |
-          mkdir -p dist/data dist/functions
+          mkdir -p dist/data dist/functions dist/tools
           cp index.html _headers dist/
           cp -r data/. dist/data/
           cp -r functions/. dist/functions/
+          cp -r tools/. dist/tools/
           npx -y wrangler pages deploy dist --project-name ym-cfip --branch main --commit-dirty=true
 
       - name: 心跳保活（防 GitHub 60 天无活动停用定时任务）
@@ -96,3 +98,12 @@ jobs:
           else
             echo "仓库近期有活动，无需心跳提交"
           fi
+
+      - name: 失败自报（开 issue，不静默过期）
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh issue create \
+            --title "聚合/部署失败 $(TZ=Asia/Shanghai date +'%Y-%m-%d %H:%M')" \
+            --body "聚合优选 IP 数据工作流失败了，跑的地址：${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}，请去看日志。失败轮不部署，线上保持上一轮好数据。"

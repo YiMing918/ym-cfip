@@ -80,6 +80,7 @@ jobs:
           index.html
           scripts/aggregate.py
           seed-usjp.txt
+          tools/cfip_local_speed.py
           PACKLIST
           # 打包自检：functions 里每个相对引用（import/export ... from "./…"）
           # 的目标都必须在包里，缺一个就当场失败——清单漏文件曾打出装上

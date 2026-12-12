@@ -50,10 +50,11 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ]; then echo "::error::未配置 CLOUDFLARE_API_TOKEN（仓库 Secrets），终止"; exit 1; fi
-          mkdir -p dist/data dist/functions
+          mkdir -p dist/data dist/functions dist/tools
           cp index.html _headers dist/
           cp -r data/. dist/data/
           cp -r functions/. dist/functions/
+          cp -r tools/. dist/tools/
           test -f dist/index.html && test -d dist/functions && test -d dist/data
           npx -y wrangler pages project list
       - name: 有升级就提交并触发聚合部署，没升级就留心跳
