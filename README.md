@@ -2,7 +2,7 @@
 
 多源聚合的 Cloudflare 优选 IP 站：**全球 1000+ 条、60+ 个源标注地区、优选域名 800+ 个**，地区/运营商/数量/延迟/速度全都能自己选，浏览器本地实测可用性，一键生成可**自动更新的订阅链接**。纯静态 + Pages Functions，免费额度内运行，GitHub Actions 定时聚合数据。
 
-![version](https://img.shields.io/badge/version-v1.36.0-orange) ![platform](https://img.shields.io/badge/Cloudflare-Pages-blue) ![update](https://img.shields.io/badge/数据-自动聚合-green) ![license](https://img.shields.io/badge/license-MIT-lightgrey)
+![version](https://img.shields.io/badge/version-v1.37.0-orange) ![platform](https://img.shields.io/badge/Cloudflare-Pages-blue) ![update](https://img.shields.io/badge/数据-自动聚合-green) ![license](https://img.shields.io/badge/license-MIT-lightgrey)
 
 **[下载最新版](https://github.com/YiMing918/ym-cfip/releases/latest)**
 
@@ -53,7 +53,7 @@
 | 快照订阅 `/s/<id>` | 把当前清单（含本地测通结果）定格存成专属链接，保留 180 天 |
 | 今日推荐 | 高速优选源自带测速排名、取其源序前 20 的 Top 20（前 20 名；脚本只按源序截取、不另行测速排序），现成可用 |
 | 优选域名池 / IPv6 池 | 与 IPv4 清单同规格的构成统计与实测汇总 |
-| 中转IP池（新） | 非 Cloudflare 官方段的第三方中转/反代服务器（借道它们把流量转进 CF），四源聚合单独成池、不混进官方总池，地区为来源标注，前端有独立「中转」类目；另附 WARP 官方端点池 |
+| 中转IP池（新） | 非 Cloudflare 官方段的第三方中转/反代服务器（借道它们把流量转进 CF），十源聚合单独成池、不混进官方总池，地区为来源标注，前端有独立「中转」类目；另附 WARP 官方端点池 |
 | 大池采样 | 从 Cloudflare 官方 IP 段随机采样 + 本地检测识别真实落地地区，想要「量」时用它 |
 
 功能细节见下节「功能亮点」。
@@ -730,7 +730,13 @@ https://你的域名/s/xxxxxxxx.txt   （短链；短码只是示意，以页面
 | 优选域名（IRCF） | 优选域名 | `bestcf.pages.dev/domain/ircf/all.txt` | 不定期 |
 | 中转IP · CM打包 | 中转IP池（非 CF 段第三方中转，中文国名/#代码标注） | `zip.cm.edu.kg/all.txt` | 每日 08:00 |
 | 中转IP · IPDB优选 | 中转IP池（无端口按 443） | `ipdb.api.030101.xyz/?type=bestproxy&country=true` | 每小时 |
-| 中转验证池 · Xiaobei09 | 中转IP池（已验证存活池，按 7 天存活率排序、只收常用 TLS 端口） | GitHub `Xiaobei09/proxyip` 的 `data/valid/all.txt` | 每日多轮 |
+| 中转IP · NiREvil每日池 | 中转IP池（裸 IP，地区为 GeoLite2 注册地补标、标签已注明） | GitHub `arynsr/proxyip-daily` | 每日更新 |
+| 中转IP · 万物社区 | 中转IP池（分国裸 IP 文件，地区取文件名） | GitHub `wanwushequ/ProxyIP` | 约每日更新 |
+| 中转IP · CB验证 | 中转IP池（出口实测国家，只收常用 TLS 端口） | GitHub `CB-X2-Jun/cf-proxyip-lists` | 约每日更新 |
+| 中转IP · 千启聚合 | 中转IP池（带延迟标注的聚合名单） | GitHub `qianqikang900-lang/proxyip` | 随源站 |
+| 中转IP · RX扫描 | 中转IP池（分国扫描验活名单，只收常用 TLS 端口） | GitHub `rxsweet/scan-proxyip` | 每周更新 |
+| 中转IP · KafeMars | 中转IP池（中文地区分段裸 IP） | GitHub `KafeMars/best-ips-domains` | 不定期 · 随源站 |
+| 中转IP · LeilaoMi | 中转IP池（美国出口验活名单） | GitHub `LeilaoMi/cf-proxyip-us` | 约 3 小时更新 |
 | 中转IP · 天诚实测 | 中转IP池（混合池只收非 CF 段，CF 段归官方池天诚源） | `api.soso.sryze.cc/AutoSubFBot.txt` | 每日 5 次 |
 | WARP优选（BestCF） | WARP 端点池（官方接入端点，裸行补 443） | `bestcf.tools12345.com/WARP/WARP-MINI-443.txt`、`WARP-MINI.txt` | 不定期 |
 
@@ -885,6 +891,7 @@ docs/                       README 里用到的截图
 
 ## 版本历史
 
+- **v1.37.0（2026-12-12）**：中转池换源。原主力源 Xiaobei09/proxyip 被 GitHub 官方停用（兜底 6 轮用满、数据冻结），停用该源——源定义在聚合脚本里注释保留、解析器未删，仓库若申诉恢复取消注释即可加回。**改法**：全网核查后新增七个中转源（NiREvil 每日池——裸 IP 无地区，聚合时用 GeoLite2 注册地补标、标签注明「注册地」与来源标注分开；万物社区分国文件；CB 验证出口实测名单；千启聚合；RX 扫描分国验活名单；KafeMars；LeilaoMi 美国验活名单），共同口径不变（只收非 CF 官方段、怪端口丢弃、合并去重、绝不混进官方总池）。**验证**：`tests/test_relay.py` 扩到 24 项全过；手动触发聚合两轮（首轮跌幅保护冻结、次轮接受新常态），中转池 26,609 → 7,750 条（旧数含冻结的 Xiaobei09 19,463 条），十源全部抓取成功，线上数据与 meta 一致。
 - **v1.36.0（2026-12-09）**：新增中转IP池与 WARP 池，聚合覆盖从「CF 官方段」扩到全品类。**为什么加**：原有源全是扫 Cloudflare 官方段的优选 IP，整类漏了「中转/反代 IP」——第三方 VPS（阿里云/AWS/DigitalOcean 等）把流量转进 CF 的那批节点，实测可用却从没进过本站。**改法**：聚合脚本新增中转池四源（zip.cm 打包、IPDB bestproxy、Xiaobei09 已验证池——按 7 天存活率排序、只收常用 TLS 端口、天诚 AutoSubFBot 混合池只取非 CF 段），共同口径是只收非 CF 官方段、合法全球单播，合并去重后按地区排序存 `data/relay.txt`，**绝不混进官方总池**（两套口径分开，前端新增独立「中转」类目）；抓取失败沿用上轮基线、跌幅超 20% 与其他池一样进总池保护；注册地补标（geo.json）同步覆盖中转条目。另新增 WARP 池（BestCF 两份官方端点文件，裸行补 443，存 `data/warp.txt`）；官方池补 Lancelot 扫描、luckyops 测速两源，IPv6 池补 MingYu。meta.json 新增 `relay_total` / `warp_total` / `regions_relay` 字段。**验证**：新增 `tests/test_relay.py` 17 项（中文国名与代码行解析、CF 段剔除、端口白名单与 U 排序、IPDB 补 443、AutoSubFBot 只留非 CF、按 IP:端口 去重、WARP 补 443）全过，原 `tests/test_geo.py` 13 项全过。
 - **v1.35.0（2026-12-08）**：测地区订阅链接有效期自选、地区范围自选。**为什么加**：原来写死 30 天、想长期用得重测重换（ge1 的 locmap 链就是 30 天一换）；订阅与导出也只能全量出，想只要美国日本还得手动挑。**改法**：测地区卡加「链接有效期」下拉（7/30/90/180/365 天或永久，默认 30 天）与「地区范围」下拉（全部实测地区 / 只出所选地区，选后者时本轮测出的地区列成复选框、默认全勾）；服务端 `mode:"locmap"` 新收 `ttl`/`scope`/`regions` 三个字段，逐项校验、非法整单 400（只出所选地区却一个不勾也算非法，免得生成空订阅），短码按「映射 + 有效期 + 范围」派生——默认选项的码与老版一字不变，老链接照常用；永久记录 KV 不带过期、续期走记录自带的有效期；拉取时 `scope=only` 只出所选地区；剪贴板「按实测/注册地导出」共用同一套地区选择。**没动的**：映射合成口径（实测优先、注册地补标打底、suspect 不进）、快照/预设短链、订阅端点、聚合与探测逻辑。**验证**：仓库测试新增 `tests/locmap-ttl-scope.mjs` 28 项（默认 30 天与老码一致、90 天分码、永久不带过期、5 类非法 ttl 400、only 只出所选、4 类非法范围 400、续期用 90 天、404 文案），原有 128 项全过；页面内嵌脚本语法检查通过。
 - **v1.34.0（2026-12-02）**：给「检测本地可用 / 本地测速」加**深度校验（挤假活）**。**为什么加**：快速探测只看连接成败与耗时——不是 Cloudflare 的服务器只要证书对自己的 IP 有效（比如公共 DNS 的 IP），就能拿到完整响应被判「真连通」，可它配上域名根本用不了，是混在真连通里的假活；握手可达那一类也只凭耗时推断。借鉴 CFPilot 优选器的真连接校验链（自有域名 SNI 握手 → 内容校验 → 真测速），落到浏览器能做的等价手段：复用测地区现成的临时子域名通道（浏览器连裸 IP 设不了 SNI、做不了对任意 IP 的 WebSocket 内容校验，子域名是唯一能把证书对上号、又能读回内容的路），实连读回 `/cdn-cgi/trace` 核对内容。**改法**：②清单卡加「深度校验」按钮（仅在 `/probe` 已配置时出现，与测地区卡同一开关），只对已测出可用的条目按批复核（80 个 IP 一批、建记录→等生效→逐个实连→删记录，一批一清）：内容核对通过（字段集齐、机房码合法、trace 回显的 `h` 等于本次随机生成的子域名——假服务器就算想伪造，也得先有这个域名的合法证书，只有真边缘有）→ 升「已验真 ✓」，延迟换成这次实连往返；200 应答但内容对不上 → 积极证据，改判「假活」（`lat=-3`，不再算可用，原判真连通/握手可达都降）；原判真连通、三轮重试（即时 + 等 3 秒 + 等 6 秒，与测地区同梯）都连不上 → 同样判假活（它声称完整连通过，挂上域名却怎么都连不上，而配域名正是它的用法）；握手可达连不上**只升不降**、不下结论（第三方中转结构性读不到，不冤枉）；HTTP 错误（403 等）不下结论——真边缘对专用服务 IP 也会明确拒绝，「拒绝」不是「冒充」；整批既无验真也无内容实锤（全员连不上）时疑似校验通道本身不通（本地 DNS 被劫持/解析异常），整批不下结论、报「没验成」。**没动的**：快速探测四类口径与 `RST_MS=30` 阈值、测地区、订阅与聚合逻辑全不变；没配令牌的部署不显示此按钮，其他功能零影响。**验证**：仓库测试 128 项全过；实测对照（开发机网络，非真机）：8.8.8.8 旧口径判真连通、新校验判假活；池内官方段 172.64.229.7 旧口径握手可达、新校验验真并读到机房；1.1.1.1 经子域名回 403、新口径不下结论（初版曾按「拿到响应内容对不上」误判它假活，对照时抓到并修正为 HTTP 错误不下结论）；第三方中转 85.121.245.205 验真通过（HKG），通道抖动的那一轮则保留原判、不下结论——两态都不误杀。
