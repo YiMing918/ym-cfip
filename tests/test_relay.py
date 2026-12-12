@@ -75,9 +75,9 @@ out = agg.parse_relay_autosub(
     "天诚中转")
 check("autosub 只留非 CF", len(out) == 2
       and all(not ln.startswith("104.16.") for ln in out))
-check("autosub 地区码取 # 后两位",
+check("autosub 地区取 colo 实测机房国（v1.38 起，不取标签）",
       "23.27.48.235:8443#HK [天诚中转]" in out
-      and "69.8.134.204:8443#HK [天诚中转]" in out)
+      and "69.8.134.204:8443#US [天诚中转]" in out)
 
 # 6) relay dedupe 按 IP:端口：同地址不同来源标签只留第一条
 merged = agg.dedupe(["43.153.78.145:443#JP [CM中转]",
@@ -120,5 +120,36 @@ check("kafemars 中文标题分段", out == ["38.58.108.84:443#US [KafeMars中�
 check("xiaobei 源已停用但解析器保留",
       all(src["kind"] != "xiaobei" for src in agg.RELAY_SOURCES)
       and "xiaobei" in agg.RELAY_PARSERS)
+
+# 9) 2026-12-12 v1.38 新增五源 + 天诚 colo 优先 + 优先级表
+out = agg.parse_relay_emilia(
+    "146.70.131.99,443,AE,M247 Europe\n45.32.10.99,8080,US,Vultr\n"
+    "104.16.0.1,443,US,CF\n", "Emilia中转")
+check("emilia CSV+端口白名单+剔CF段", out == ["146.70.131.99:443#AE [Emilia中转]"])
+out = agg.parse_relay_farel(
+    "IP,Colo,Region\n129.146.109.177,LAX,North_America\n"
+    "129.146.1.1,XXX,Nowhere\n", "Farel中转")
+check("farel colo→国家+未知colo丢弃", out == ["129.146.109.177:443#US [Farel中转]"])
+out = agg.parse_relay_wwuyi("152.67.125.174#AU澳大利亚\n", "Wwuyi中转")
+check("wwuyi 代码+中文名", out == ["152.67.125.174:443#AU [Wwuyi中转]"])
+out = agg.parse_relay_barecc("107.149.33.183:443\n154.21.206.231\n",
+                             "家宽中转", "US")
+check("barecc 带端口保留/裸IP补443",
+      out == ["107.149.33.183:443#US [家宽中转]",
+              "154.21.206.231:443#US [家宽中转]"])
+out = agg.parse_relay_autosub(
+    "69.8.134.204:8443#HK›LAX天诚\n23.27.0.160:8443#HK›HKG天诚\n",
+    "天诚中转")
+check("天诚 colo实测优先于标签",
+      out == ["69.8.134.204:8443#US [天诚中转]",
+              "23.27.0.160:8443#HK [天诚中转]"])
+check("注册地补标优先级垫底",
+      agg.RELAY_TAG_PRIO["NiREvil中转·注册地"] > agg.RELAY_TAG_PRIO["CM中转"]
+      and agg.RELAY_TAG_PRIO["IPDB中转·注册地"] > agg.RELAY_TAG_PRIO["万物中转"]
+      and agg.RELAY_TAG_PRIO["CB中转"] < agg.RELAY_TAG_PRIO["Emilia中转"])
+check("kafemars 源已停用但解析器保留",
+      all(src["kind"] != "kafemars" for src in agg.RELAY_SOURCES)
+      and "kafemars" in agg.RELAY_PARSERS)
+check("中转源共十四", len(agg.RELAY_SOURCES) == 14)
 
 print(f"\nTOTAL pass={PASS} fail=0")
