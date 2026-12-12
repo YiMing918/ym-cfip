@@ -94,4 +94,31 @@ check("warp 裸行补 443", out == [
     "engage.cloudflareclient.com:443#WARP [WARP优选 · BestCF]",
     "162.159.193.10:8443#WARP [WARP优选 · BestCF]"])
 
+# 8) 2026-12-12 新增七源解析（样例按各源真实格式造）
+out = agg.parse_relay_barecc("68.183.9.103\n104.16.0.1\n", "万物中转", "NL")
+check("barecc 裸IP补443+剔CF段", out == ["68.183.9.103:443#NL [万物中转]"])
+out = agg.parse_relay_baregeo("2.7.113.69\n104.16.0.1\n9.9.9.9\n",
+                              "NiREvil中转·注册地",
+                              lambda ip: ("US", "x") if ip.startswith("2.") else None)
+check("baregeo 注册地补标+查不到丢弃",
+      out == ["2.7.113.69:443#US [NiREvil中转·注册地]"])
+out = agg.parse_relay_cbjson(
+    '[{"ip":"91.215.154.88","port":443,"country":"BG"},'
+    '{"ip":"45.32.10.99","port":8080,"country":"US"}]', "CB中转")
+check("cbjson 白名单端口", out == ["91.215.154.88:443#BG [CB中转]"])
+out = agg.parse_relay_qianqi("47.57.181.17:443#US-tcp42ms-tls651ms\n",
+                             "千启中转")
+check("qianqi 地区码", out == ["47.57.181.17:443#US [千启中转]"])
+out = agg.parse_relay_rxcsv(
+    "77.221.157.32,443,DE,AEZA\n47.253.87.21,52315,US,Alibaba\n", "RX中转")
+check("rxcsv 怪端口丢弃", out == ["77.221.157.32:443#DE [RX中转]"])
+out = agg.parse_relay_kafemars(
+    "美国：\n38.58.108.84\n新加坡：\n103.195.191.121\n# 说明\n",
+    "KafeMars中转")
+check("kafemars 中文标题分段", out == ["38.58.108.84:443#US [KafeMars中转]",
+                                       "103.195.191.121:443#SG [KafeMars中转]"])
+check("xiaobei 源已停用但解析器保留",
+      all(src["kind"] != "xiaobei" for src in agg.RELAY_SOURCES)
+      and "xiaobei" in agg.RELAY_PARSERS)
+
 print(f"\nTOTAL pass={PASS} fail=0")
