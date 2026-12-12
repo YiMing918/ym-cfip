@@ -2,7 +2,7 @@
 
 多源聚合的 Cloudflare 优选 IP 站：**全球 1000+ 条、60+ 个源标注地区、优选域名 800+ 个**，地区/运营商/数量/延迟/速度全都能自己选，浏览器本地实测可用性，一键生成可**自动更新的订阅链接**。纯静态 + Pages Functions，免费额度内运行，GitHub Actions 定时聚合数据。
 
-![version](https://img.shields.io/badge/version-v1.37.0-orange) ![platform](https://img.shields.io/badge/Cloudflare-Pages-blue) ![update](https://img.shields.io/badge/数据-自动聚合-green) ![license](https://img.shields.io/badge/license-MIT-lightgrey)
+![version](https://img.shields.io/badge/version-v1.38.0-orange) ![platform](https://img.shields.io/badge/Cloudflare-Pages-blue) ![update](https://img.shields.io/badge/数据-自动聚合-green) ![license](https://img.shields.io/badge/license-MIT-lightgrey)
 
 **[下载最新版](https://github.com/YiMing918/ym-cfip/releases/latest)**
 
@@ -53,7 +53,7 @@
 | 快照订阅 `/s/<id>` | 把当前清单（含本地测通结果）定格存成专属链接，保留 180 天 |
 | 今日推荐 | 高速优选源自带测速排名、取其源序前 20 的 Top 20（前 20 名；脚本只按源序截取、不另行测速排序），现成可用 |
 | 优选域名池 / IPv6 池 | 与 IPv4 清单同规格的构成统计与实测汇总 |
-| 中转IP池（新） | 非 Cloudflare 官方段的第三方中转/反代服务器（借道它们把流量转进 CF），十源聚合单独成池、不混进官方总池，地区为来源标注，前端有独立「中转」类目；另附 WARP 官方端点池 |
+| 中转IP池（新） | 非 Cloudflare 官方段的第三方中转/反代服务器（借道它们把流量转进 CF），十四源聚合单独成池、不混进官方总池，地区为来源标注，前端有独立「中转」类目；另附 WARP 官方端点池 |
 | 大池采样 | 从 Cloudflare 官方 IP 段随机采样 + 本地检测识别真实落地地区，想要「量」时用它 |
 
 功能细节见下节「功能亮点」。
@@ -735,9 +735,13 @@ https://你的域名/s/xxxxxxxx.txt   （短链；短码只是示意，以页面
 | 中转IP · CB验证 | 中转IP池（出口实测国家，只收常用 TLS 端口） | GitHub `CB-X2-Jun/cf-proxyip-lists` | 约每日更新 |
 | 中转IP · 千启聚合 | 中转IP池（带延迟标注的聚合名单） | GitHub `qianqikang900-lang/proxyip` | 随源站 |
 | 中转IP · RX扫描 | 中转IP池（分国扫描验活名单，只收常用 TLS 端口） | GitHub `rxsweet/scan-proxyip` | 每周更新 |
-| 中转IP · KafeMars | 中转IP池（中文地区分段裸 IP） | GitHub `KafeMars/best-ips-domains` | 不定期 · 随源站 |
-| 中转IP · LeilaoMi | 中转IP池（美国出口验活名单） | GitHub `LeilaoMi/cf-proxyip-us` | 约 3 小时更新 |
-| 中转IP · 天诚实测 | 中转IP池（混合池只收非 CF 段，CF 段归官方池天诚源） | `api.soso.sryze.cc/AutoSubFBot.txt` | 每日 5 次 |
+| 中转IP · LeilaoMi | 中转IP池（美国出口验活名单） | GitHub `LeilaoMi/cf-proxyip-us` | 约每日更新 |
+| 中转IP · Emilia验证 | 中转IP池（三层真转发验证、实测落地国家，只收常用 TLS 端口） | GitHub `papapapapdelesia/Emilia` | 每 6 小时 |
+| 中转IP · Farel扫描 | 中转IP池（独立扫描 Oracle 段、实测机房 colo→国家） | GitHub `FarelRA/proxyip-tracker` | 每 12 小时 |
+| 中转IP · 美国家宽 | 中转IP池（美国住宅家宽出口，ip-api 核验非机房） | GitHub `wshdliu/cf-us-residential-edgetunnel` | 每 4 小时 |
+| 中转IP · Wwuyi | 中转IP池（带国家标注裸 IP） | GitHub `Wwuyi123/CF-Proxyip` | 约每日更新 |
+| 中转IP · IPDB全量 | 中转IP池（裸 IP 全量，地区为 GeoLite2 注册地补标、标签已注明） | `ipdb.api.030101.xyz/?type=proxy` | 每小时 |
+| 中转IP · 天诚实测 | 中转IP池（混合池只收非 CF 段，地区取 colo 实测机房国） | `api.soso.sryze.cc/AutoSubFBot.txt` | 每日 5 次 |
 | WARP优选（BestCF） | WARP 端点池（官方接入端点，裸行补 443） | `bestcf.tools12345.com/WARP/WARP-MINI-443.txt`、`WARP-MINI.txt` | 不定期 |
 
 数据源均为公开项目，版权归各源所有；个别源某轮抓取失败时，先沿用它上一轮的数据顶上（页面「数据来源」会如实标注该源未恢复、不是正常状态），连续 6 轮（约 12 小时）都失败才停用沿用、其独有条目才掉出总池，源站恢复后的下一轮自动回归。与上方「数据自动聚合」一节的口径一致。拉取地址集中定义在 `scripts/aggregate.py` 顶部的源列表里，增删源改那里即可。
@@ -891,6 +895,7 @@ docs/                       README 里用到的截图
 
 ## 版本历史
 
+- **v1.38.0（2026-12-12）**：中转池全球全网复查升级。**审计**：十源逐个真拉对账——CM打包是骨架（独有 4,227 条）且是多源上游；万物/LeilaoMi/千启与 CM 重合 87–99%（万物留作 CM 故障备份、LeilaoMi 定位验活层、千启观察持续更新）；KafeMars 数据文件 2026-10-20 后停更约 53 天、仅 8 条，停用（注释保留可恢复）；天诚 12.3% 条目标签国与行内 colo 实测机房国不一致。**改法**：①新增五源——Emilia验证（每 6 小时三层真转发验证、实测落地）、Farel扫描（独立扫 Oracle 段、实测 colo，与现有池重叠仅 13%）、美国家宽（住宅出口）、Wwuyi、IPDB全量（裸 IP 注册地补标）；②地区标签分三档并按口径优先级去重（出口实测 > 实测落地 > 验活/延迟标注 > 来源标注 > 注册地补标，注册地永远垫底不覆盖来源标注）；③天诚地区改取 colo 实测机房国；④CC 白名单补 AM（此前 CB/CM 的亚美尼亚条目被误丢）。官方总池、ge1 名单、端口口径均未动。**验证**：`tests/test_relay.py` 扩到 32 项全过；本地真拉十四源模拟聚合与线上聚合轮次对账见 meta。
 - **v1.37.0（2026-12-12）**：中转池换源。原主力源 Xiaobei09/proxyip 被 GitHub 官方停用（兜底 6 轮用满、数据冻结），停用该源——源定义在聚合脚本里注释保留、解析器未删，仓库若申诉恢复取消注释即可加回。**改法**：全网核查后新增七个中转源（NiREvil 每日池——裸 IP 无地区，聚合时用 GeoLite2 注册地补标、标签注明「注册地」与来源标注分开；万物社区分国文件；CB 验证出口实测名单；千启聚合；RX 扫描分国验活名单；KafeMars；LeilaoMi 美国验活名单），共同口径不变（只收非 CF 官方段、怪端口丢弃、合并去重、绝不混进官方总池）。**验证**：`tests/test_relay.py` 扩到 24 项全过；手动触发聚合两轮（首轮跌幅保护冻结、次轮接受新常态），中转池 26,609 → 7,750 条（旧数含冻结的 Xiaobei09 19,463 条），十源全部抓取成功，线上数据与 meta 一致。
 - **v1.36.0（2026-12-09）**：新增中转IP池与 WARP 池，聚合覆盖从「CF 官方段」扩到全品类。**为什么加**：原有源全是扫 Cloudflare 官方段的优选 IP，整类漏了「中转/反代 IP」——第三方 VPS（阿里云/AWS/DigitalOcean 等）把流量转进 CF 的那批节点，实测可用却从没进过本站。**改法**：聚合脚本新增中转池四源（zip.cm 打包、IPDB bestproxy、Xiaobei09 已验证池——按 7 天存活率排序、只收常用 TLS 端口、天诚 AutoSubFBot 混合池只取非 CF 段），共同口径是只收非 CF 官方段、合法全球单播，合并去重后按地区排序存 `data/relay.txt`，**绝不混进官方总池**（两套口径分开，前端新增独立「中转」类目）；抓取失败沿用上轮基线、跌幅超 20% 与其他池一样进总池保护；注册地补标（geo.json）同步覆盖中转条目。另新增 WARP 池（BestCF 两份官方端点文件，裸行补 443，存 `data/warp.txt`）；官方池补 Lancelot 扫描、luckyops 测速两源，IPv6 池补 MingYu。meta.json 新增 `relay_total` / `warp_total` / `regions_relay` 字段。**验证**：新增 `tests/test_relay.py` 17 项（中文国名与代码行解析、CF 段剔除、端口白名单与 U 排序、IPDB 补 443、AutoSubFBot 只留非 CF、按 IP:端口 去重、WARP 补 443）全过，原 `tests/test_geo.py` 13 项全过。
 - **v1.35.0（2026-12-08）**：测地区订阅链接有效期自选、地区范围自选。**为什么加**：原来写死 30 天、想长期用得重测重换（ge1 的 locmap 链就是 30 天一换）；订阅与导出也只能全量出，想只要美国日本还得手动挑。**改法**：测地区卡加「链接有效期」下拉（7/30/90/180/365 天或永久，默认 30 天）与「地区范围」下拉（全部实测地区 / 只出所选地区，选后者时本轮测出的地区列成复选框、默认全勾）；服务端 `mode:"locmap"` 新收 `ttl`/`scope`/`regions` 三个字段，逐项校验、非法整单 400（只出所选地区却一个不勾也算非法，免得生成空订阅），短码按「映射 + 有效期 + 范围」派生——默认选项的码与老版一字不变，老链接照常用；永久记录 KV 不带过期、续期走记录自带的有效期；拉取时 `scope=only` 只出所选地区；剪贴板「按实测/注册地导出」共用同一套地区选择。**没动的**：映射合成口径（实测优先、注册地补标打底、suspect 不进）、快照/预设短链、订阅端点、聚合与探测逻辑。**验证**：仓库测试新增 `tests/locmap-ttl-scope.mjs` 28 项（默认 30 天与老码一致、90 天分码、永久不带过期、5 类非法 ttl 400、only 只出所选、4 类非法范围 400、续期用 90 天、404 文案），原有 128 项全过；页面内嵌脚本语法检查通过。
