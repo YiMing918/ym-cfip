@@ -111,6 +111,7 @@ SOURCES_LOOSE = [
 
 CC_WHITELIST = set("""CN HK TW JP KR SG US GB DE FR NL CA AU IN ID TH VN PH MY AE AR OM KW QA SA EG ZA NG KE BR MX CL PE CO NZ CH SE NO DK FI PL ES IT PT IE BE AT CZ GR TR IL RU UA KZ UZ TM KH LA MM BD PK LK NP PA CR DO GT HN SV NI PR GU VI AS MP UM AL AD AG AO AI AQ AT AW AX AZ BA BB BF BG BH BI BJ BL BM BN BO BQ BS BT BV BW BY BZ CC CD CG CI CK CM CV CW CX CY DJ DM DZ EC EE ER ET FJ FK FM FO GA GD GE GF GH GI GL GM GN GP GQ GS GT GW GY HM HR HT HU IM IO IQ IS JE JM JO KG KI KM KN KP KY LB LC LI LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MN MO MQ MR MT MU MV MW MZ NA NC NE NF NU PF PG PM PN PS PW PY RE RO RS RW SB SC SD SH SI SJ SK SL SM SN SO SR SS ST SX SY SZ TC TD TF TG TJ TK TL TO TT TZ UG UY VC VG VU WF WS YE YT ZM ZW""".split())
 # CF 在源文本里是 Cloudflare 的缩写（如 CFnat），不是中非共和国，必须排除
+CC_WHITELIST.add("AM")  # 亚美尼亚：CB/CM 源有真实条目，此前被白名单误丢
 CC_WHITELIST.discard("CF")
 
 # 中文国名 → 地区代码（源只写国名、不写代码时的兜底识别）
@@ -897,8 +898,11 @@ CADENCE = {
     "中转IP · 天诚实测": "每日 5 次",
     "中转IP · NiREvil每日池": "每日更新", "中转IP · 万物社区": "约每日更新",
     "中转IP · CB验证": "约每日更新", "中转IP · 千启聚合": "随源站",
-    "中转IP · RX扫描": "每周更新", "中转IP · KafeMars": "不定期 · 随源站",
-    "中转IP · LeilaoMi": "约 3 小时更新",
+    "中转IP · RX扫描": "每周更新",
+    "中转IP · LeilaoMi": "约每日更新",
+    "中转IP · Emilia验证": "每 6 小时", "中转IP · Farel扫描": "每 12 小时",
+    "中转IP · 美国家宽": "每 4 小时", "中转IP · Wwuyi": "约每日更新",
+    "中转IP · IPDB全量": "每小时",
     "WARP优选（BestCF）": "不定期 · 随源站",
 }
 # ---------- 中转IP池（v1.36 新增） ----------
@@ -1004,11 +1008,35 @@ RELAY_SOURCES = [
             "https://raw.githubusercontent.com/rxsweet/scan-proxyip/Master/proxy-scaner/proxy_list/proxyList_UA.txt",
             "https://raw.githubusercontent.com/rxsweet/scan-proxyip/Master/proxy-scaner/proxy_list/proxyList_US.txt",
             "https://raw.githubusercontent.com/rxsweet/scan-proxyip/Master/proxy-scaner/proxy_list/proxyList_VN.txt"]},
-    {"name": "中转IP · KafeMars", "tag": "KafeMars中转", "kind": "kafemars",
-     "url": "https://raw.githubusercontent.com/KafeMars/best-ips-domains/main/BestProxyIPs_US"},
+    # KafeMars 数据文件 2026-10-20 后停更（2026-12-12 审计确认约 53 天
+    # 未更新、仅 8 条），停用防旧数据充数；源恢复更新取消注释即加回。
+    # {"name": "中转IP · KafeMars", "tag": "KafeMars中转", "kind": "kafemars",
+    #  "url": "https://raw.githubusercontent.com/KafeMars/best-ips-domains/main/BestProxyIPs_US"},
     {"name": "中转IP · LeilaoMi", "tag": "LeilaoMi中转", "kind": "barecc",
      "urls": [("https://raw.githubusercontent.com/LeilaoMi/cf-proxyip-us/main/docs/all.txt", "US")]},
+    # 以下五源 2026-12-12 全球全网复查后入源（逐个真拉验口径：0% CF
+    # 官方段混入）。Emilia/Farel 为发布方实测落地标注；美国家宽为
+    # ip-api 核验的住宅出口；Wwuyi 为来源标注；IPDB全量裸 IP 无地区，
+    # 与 NiREvil 同口径 GeoLite2 注册地补标、标签注明。
+    {"name": "中转IP · Emilia验证", "tag": "Emilia中转", "kind": "emilia",
+     "url": "https://raw.githubusercontent.com/papapapapdelesia/Emilia/main/Data/alive.txt"},
+    {"name": "中转IP · Farel扫描", "tag": "Farel中转", "kind": "farel",
+     "url": "https://raw.githubusercontent.com/FarelRA/proxyip-tracker/main/result/ips.csv"},
+    {"name": "中转IP · 美国家宽", "tag": "家宽中转", "kind": "barecc",
+     "urls": [("https://raw.githubusercontent.com/wshdliu/cf-us-residential-edgetunnel/main/output/proxyip.txt", "US")]},
+    {"name": "中转IP · Wwuyi", "tag": "Wwuyi中转", "kind": "wwuyi",
+     "url": "https://raw.githubusercontent.com/Wwuyi123/CF-Proxyip/main/ips_with_country/all_ips_with_country.txt"},
+    {"name": "中转IP · IPDB全量", "tag": "IPDB中转·注册地", "kind": "baregeo",
+     "url": "https://ipdb.api.030101.xyz/?type=proxy&country=true"},
 ]
+# 中转去重优先级：同一 IP:端口多源都有时，地区标签以口径最扎实的源
+# 为准——出口实测 > 实测落地 > 验活/延迟标注 > 来源标注 > 注册地补标。
+# 注册地补标（NiREvil/IPDB全量）永远垫底，绝不覆盖任何来源标注。
+RELAY_TAG_PRIO = {"CB中转": 1, "Emilia中转": 2, "Farel中转": 3,
+                  "LeilaoMi中转": 4, "天诚中转": 5, "千启中转": 6,
+                  "RX中转": 7, "IPDB中转": 8, "CM中转": 9, "家宽中转": 10,
+                  "Wwuyi中转": 11, "万物中转": 12,
+                  "NiREvil中转·注册地": 13, "IPDB中转·注册地": 14}
 # Xiaobei09 已验证池只收代理常用 TLS 端口（其余端口多为源站自测残留）
 RELAY_PORT_WHITELIST = {443, 8443, 2053, 2083, 2087, 2096}
 # Xiaobei09 单源贡献上限：该池全量可达数万条，只取存活率最高的一截
@@ -1177,14 +1205,17 @@ def parse_relay_xiaobei(text, tag):
 
 def parse_relay_autosub(text, tag):
     """天诚 AutoSubFBot：`IP:端口#CC›colo…` 混合池（官方段与中转混排），
-    # 后两位即地区码；只收非 CF 段（CF 段官方池已有天诚源，不重复收）。"""
+    只收非 CF 段（CF 段官方池已有天诚源，不重复收）。地区取 › 后的
+    colo 实测机房国优先于 # 后标签国——2026-12-12 审计实测 12.3% 条目
+    两者不一致（如 #HK›LAX），colo 是实测落地、标签会标错。"""
     out = []
     for raw in text.splitlines():
         line = ZW_RE.sub("", raw.strip())
-        m = re.match(rf"^({IPV4}):(\d+)#([A-Z]{{2}})(?=$|[›>])", line)
+        m = re.match(rf"^({IPV4}):(\d+)#([A-Z]{{2}})(?:[›>]([A-Z]{{3}}))?", line)
         if not m:
             continue
         ip, port, cc = m.group(1), m.group(2), m.group(3)
+        cc = COLO2CC.get(m.group(4) or "", cc)
         if cc in CC_WHITELIST and _relay_ok(ip, port):
             out.append(f"{ip}:{port}#{cc} [{tag}]")
     return out
@@ -1197,9 +1228,11 @@ def parse_relay_barecc(text, tag, cc):
     if cc not in CC_WHITELIST:
         return out
     for raw in text.splitlines():
-        ip = ZW_RE.sub("", raw.strip()).split()[0] if raw.strip() else ""
-        if _relay_ok(ip, 443):
-            out.append(f"{ip}:443#{cc} [{tag}]")
+        tok = ZW_RE.sub("", raw.strip()).split()[0] if raw.strip() else ""
+        ip, _, port = tok.partition(":")
+        port = int(port) if port.isdigit() else 443
+        if _relay_ok(ip, port):
+            out.append(f"{ip}:{port}#{cc} [{tag}]")
     return out
 
 
@@ -1279,7 +1312,54 @@ def parse_relay_kafemars(text, tag):
     return out
 
 
+def parse_relay_emilia(text, tag):
+    """Emilia alive 名单：CSV `IP,端口,国家码,运营商`，发布方每 6 小时
+    三层真转发验证（Worker 出口/trace/checkip），国家为实测落地。
+    只收代理常用 TLS 端口。"""
+    out = []
+    for raw in text.splitlines():
+        m = re.match(rf"^({IPV4}),(\d+),([A-Z]{{2}}),", raw.strip())
+        if not m:
+            continue
+        ip, port, cc = m.group(1), int(m.group(2)), m.group(3)
+        if (port in RELAY_PORT_WHITELIST and cc in CC_WHITELIST
+                and _relay_ok(ip, port)):
+            out.append(f"{ip}:{port}#{cc} [{tag}]")
+    return out
+
+
+def parse_relay_farel(text, tag):
+    """FarelRA proxyip-tracker：CSV `IP,Colo,Region`（含表头），独立扫描
+    Oracle 段、TLS 握手确认 CF 边缘，Colo 为实测机房码→国家，端口 443。
+    Colo 不在映射表内的丢弃（宁缺毋滥，不乱标）。"""
+    out = []
+    for raw in text.splitlines():
+        m = re.match(rf"^({IPV4}),([A-Z]{{3}}),", raw.strip())
+        if not m:
+            continue
+        ip, cc = m.group(1), COLO2CC.get(m.group(2))
+        if cc in CC_WHITELIST and _relay_ok(ip, 443):
+            out.append(f"{ip}:443#{cc} [{tag}]")
+    return out
+
+
+def parse_relay_wwuyi(text, tag):
+    """Wwuyi123 CF-Proxyip：`IP#CC中文名`，无端口补 443，地区来源标注。"""
+    out = []
+    for raw in text.splitlines():
+        line = ZW_RE.sub("", raw.strip())
+        m = re.match(rf"^({IPV4})#([A-Z]{{2}})", line)
+        if not m:
+            continue
+        ip, cc = m.group(1), m.group(2)
+        if cc in CC_WHITELIST and _relay_ok(ip, 443):
+            out.append(f"{ip}:443#{cc} [{tag}]")
+    return out
+
+
 RELAY_PARSERS = {"zipcm": parse_relay_zipcm, "ipdb": parse_relay_ipdb,
+                 "emilia": parse_relay_emilia, "farel": parse_relay_farel,
+                 "wwuyi": parse_relay_wwuyi,
                  "xiaobei": parse_relay_xiaobei, "autosub": parse_relay_autosub,
                  "cbjson": parse_relay_cbjson, "qianqi": parse_relay_qianqi,
                  "rxcsv": parse_relay_rxcsv, "kafemars": parse_relay_kafemars}
@@ -1848,7 +1928,7 @@ def main():
             if fb:
                 lines, used_fb = list(fb), True
                 fallbacks.append(src["name"])
-        relay_all.extend(lines)
+        relay_all.extend((RELAY_TAG_PRIO.get(src["tag"], 99), ln) for ln in lines)
         relay_used[src["tag"]] = len(lines)
         note = "中转IP源（非 CF 官方段，第三方中转服务器）"
         if used_fb:
@@ -1864,7 +1944,14 @@ def main():
                              "lines_in": lines_in,
                              "lines_used": len(lines),
                              "note": note})
-    relay_all = dedupe(relay_all)
+    # 按标签口径优先级去重：同 IP:端口只留口径最扎实的那条
+    relay_best = {}
+    for prio, ln in relay_all:
+        m = LOOSE_RE.match(ln)
+        key = m.group(0) if m else ln
+        if key not in relay_best or prio < relay_best[key][0]:
+            relay_best[key] = (prio, ln)
+    relay_all = [ln for _, ln in relay_best.values()]
 
     def _relay_key(line):
         m = re.match(r"^(\d+)\.(\d+)\.(\d+)\.(\d+):(\d+)#([A-Z]{2})", line)
@@ -1885,8 +1972,10 @@ def main():
     meta_groups["relay"] = {
         "name": "中转IP", "count": len(relay_all), "file": "data/relay.txt",
         "note": ("非 Cloudflare 官方段的第三方中转/反代服务器（借道它们的"
-                 " IP 把流量转进 CF），地区为来源标注、本站未实测"
-                 "（NiREvil 池为注册地补标，标签已注明）；各源合并去重："
+                 " IP 把流量转进 CF），地区分三档：发布方实测落地"
+                 "（CB/Emilia/Farel/LeilaoMi/天诚 colo）、来源标注、"
+                 "注册地补标（NiREvil/IPDB全量，标签已注明）；本站未实测，"
+                 "同条目多源冲突时按口径优先级取舍；各源合并去重："
                  + " / ".join(f"{src['name'].split('· ')[-1]} "
                               f"{relay_used.get(src['tag'], 0)}"
                               for src in RELAY_SOURCES)
