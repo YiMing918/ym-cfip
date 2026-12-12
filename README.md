@@ -2,7 +2,7 @@
 
 多源聚合的 Cloudflare 优选 IP 站：**全球 1000+ 条、60+ 个源标注地区、优选域名 800+ 个**，地区/运营商/数量/延迟/速度全都能自己选，浏览器本地实测可用性，一键生成可**自动更新的订阅链接**。纯静态 + Pages Functions，免费额度内运行，GitHub Actions 定时聚合数据。
 
-![version](https://img.shields.io/badge/version-v1.38.0-orange) ![platform](https://img.shields.io/badge/Cloudflare-Pages-blue) ![update](https://img.shields.io/badge/数据-自动聚合-green) ![license](https://img.shields.io/badge/license-MIT-lightgrey)
+![version](https://img.shields.io/badge/version-v1.39.0-orange) ![platform](https://img.shields.io/badge/Cloudflare-Pages-blue) ![update](https://img.shields.io/badge/数据-自动聚合-green) ![license](https://img.shields.io/badge/license-MIT-lightgrey)
 
 **[下载最新版](https://github.com/YiMing918/ym-cfip/releases/latest)**
 
@@ -48,6 +48,7 @@
 | 多源自动聚合 | 38 个公开数据源条目每约 2 小时自动拉取、做格式/合法段校验并去重（域名池另做 DNS 解析筛选；不测速、不测活），全球 1000+ 条、60+ 地区、优选域名 800+ |
 | 地区自选生成 | 地区 / 运营商 / 数量 / 延迟 / 速度 / 端口全都能自己选，每地区还能单独定量 |
 | 本地可用检测与测速 | 在访客自己浏览器、自己网络上现场探测，测出来的才是对你有效的 |
+| 本机真实下载测速 | 下载 `tools/cfip_local_speed.py`（纯 Python 标准库、零依赖）在自己电脑/手机上跑：对清单每个 IP 做 SNI 直连真实下载测速，报带宽 + 实测落地机房 colo；页面另有「测当前连接带宽+机房」作基准。浏览器做不到直连裸 IP 真下载，站内测速仍是握手口径，两者分工写明 |
 | 检测地区（实测落地） | 与可用检测互相独立的一张卡：给每个 IP 临时挂子域名读机房，测出它在你当前网络真正落到的地区，可按实测地区重排导出；实测读不到的第三方中转服务器用聚合时查好的 IP 注册地补标（与实测分开标明），也能正确进导出（需部署者配一个只限自家域名的 DNS 令牌，没配自动隐藏，见[检测地区（实测落地）](#检测地区实测落地)） |
 | 实时订阅 `/sub` | 把页面选项拼进链接，客户端每次拉取都按最新数据现算清单 |
 | 快照订阅 `/s/<id>` | 把当前清单（含本地测通结果）定格存成专属链接，保留 180 天 |
@@ -895,6 +896,7 @@ docs/                       README 里用到的截图
 
 ## 版本历史
 
+- **v1.39.0（2026-12-12）**：借鉴 cfscan 的「本机 SNI 直连真实下载测速 + colo」方法，补站内只有握手耗时、没有下载带宽的缺口。**为什么不做进网页**：浏览器不许网页直连裸 IP 改 SNI，证书对不上、读不到机房（站内早已实测直连读机房一池只测出 1 条），硬做只能测假的。**改法**：①新增 `tools/cfip_local_speed.py`（纯 Python 标准库、零依赖）：喂清单 .txt（容忍 #地区/:端口后缀、IPv6），逐条 TCP 计时 + SNI=speed.cloudflare.com 直连真实下载（默认每条 2 MB、并发 4），报 Mbps 与响应头 cf-ray 的 colo，可导出 CSV；②页面②清单卡加脚本下载入口与用法说明，另加「测当前连接带宽+机房」——经 speed.cloudflare.com 跨域真下载约 5 MB 测此刻连接的带宽与落地机房，只作基准、不冒充测清单 IP；③口径衔接写明：脚本 colo 是当前路径的「实测落地」，只能核对三档标签（出口实测 > 实测落地 > 注册地补标）中的实测落地档，不改出口标注。**没动的**：四类检测口径与 RST_MS=30、官方池、中转池源与聚合、端口口径全不变。**验证**：新增 `tests/test_local_speed.py`（清单解析 + 本地 TLS mock 真下载 + colo 解析 + 失败如实记）全过，仓库原有测试全过；脚本对公网 IP 的真测须在用户自己网络跑（开发机出口被代理接管、直连结果不作数），页面按钮上线后真测。
 - **v1.38.0（2026-12-12）**：中转池全球全网复查升级。**审计**：十源逐个真拉对账——CM打包是骨架（独有 4,227 条）且是多源上游；万物/LeilaoMi/千启与 CM 重合 87–99%（万物留作 CM 故障备份、LeilaoMi 定位验活层、千启观察持续更新）；KafeMars 数据文件 2026-10-20 后停更约 53 天、仅 8 条，停用（注释保留可恢复）；天诚 12.3% 条目标签国与行内 colo 实测机房国不一致。**改法**：①新增五源——Emilia验证（每 6 小时三层真转发验证、实测落地）、Farel扫描（独立扫 Oracle 段、实测 colo，与现有池重叠仅 13%）、美国家宽（住宅出口）、Wwuyi、IPDB全量（裸 IP 注册地补标）；②地区标签分三档并按口径优先级去重（出口实测 > 实测落地 > 验活/延迟标注 > 来源标注 > 注册地补标，注册地永远垫底不覆盖来源标注）；③天诚地区改取 colo 实测机房国；④CC 白名单补 AM（此前 CB/CM 的亚美尼亚条目被误丢）。官方总池、ge1 名单、端口口径均未动。**验证**：`tests/test_relay.py` 扩到 32 项全过；本地真拉十四源模拟聚合与线上聚合轮次对账见 meta。
 - **v1.37.0（2026-12-12）**：中转池换源。原主力源 Xiaobei09/proxyip 被 GitHub 官方停用（兜底 6 轮用满、数据冻结），停用该源——源定义在聚合脚本里注释保留、解析器未删，仓库若申诉恢复取消注释即可加回。**改法**：全网核查后新增七个中转源（NiREvil 每日池——裸 IP 无地区，聚合时用 GeoLite2 注册地补标、标签注明「注册地」与来源标注分开；万物社区分国文件；CB 验证出口实测名单；千启聚合；RX 扫描分国验活名单；KafeMars；LeilaoMi 美国验活名单），共同口径不变（只收非 CF 官方段、怪端口丢弃、合并去重、绝不混进官方总池）。**验证**：`tests/test_relay.py` 扩到 24 项全过；手动触发聚合两轮（首轮跌幅保护冻结、次轮接受新常态），中转池 26,609 → 7,750 条（旧数含冻结的 Xiaobei09 19,463 条），十源全部抓取成功，线上数据与 meta 一致。
 - **v1.36.0（2026-12-09）**：新增中转IP池与 WARP 池，聚合覆盖从「CF 官方段」扩到全品类。**为什么加**：原有源全是扫 Cloudflare 官方段的优选 IP，整类漏了「中转/反代 IP」——第三方 VPS（阿里云/AWS/DigitalOcean 等）把流量转进 CF 的那批节点，实测可用却从没进过本站。**改法**：聚合脚本新增中转池四源（zip.cm 打包、IPDB bestproxy、Xiaobei09 已验证池——按 7 天存活率排序、只收常用 TLS 端口、天诚 AutoSubFBot 混合池只取非 CF 段），共同口径是只收非 CF 官方段、合法全球单播，合并去重后按地区排序存 `data/relay.txt`，**绝不混进官方总池**（两套口径分开，前端新增独立「中转」类目）；抓取失败沿用上轮基线、跌幅超 20% 与其他池一样进总池保护；注册地补标（geo.json）同步覆盖中转条目。另新增 WARP 池（BestCF 两份官方端点文件，裸行补 443，存 `data/warp.txt`）；官方池补 Lancelot 扫描、luckyops 测速两源，IPv6 池补 MingYu。meta.json 新增 `relay_total` / `warp_total` / `regions_relay` 字段。**验证**：新增 `tests/test_relay.py` 17 项（中文国名与代码行解析、CF 段剔除、端口白名单与 U 排序、IPDB 补 443、AutoSubFBot 只留非 CF、按 IP:端口 去重、WARP 补 443）全过，原 `tests/test_geo.py` 13 项全过。

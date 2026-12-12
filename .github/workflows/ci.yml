@@ -11,6 +11,7 @@ on:
       - 'index.html'
       - 'tests/**'
       - 'scripts/**'
+      - 'tools/**'
       - '.github/workflows/ci.yml'
   pull_request:
 
@@ -26,3 +27,4 @@ jobs:
         run: |
           node tests/audit-fixes.mjs
           node tests/sub-params.mjs
+          python3 tests/test_local_speed.py

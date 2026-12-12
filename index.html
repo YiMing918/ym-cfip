@@ -256,6 +256,12 @@ footer a{color:var(--acc2);text-decoration:none}
     <tbody id="rows"></tbody>
   </table></div>
   <div class="note" id="testnote" style="margin-top:8px"></div>
+  <div class="ctrl" style="margin-top:8px">
+    <a class="btn" href="tools/cfip_local_speed.py" download style="text-decoration:none">⬇ 本机真实下载测速脚本</a>
+    <button class="btn" id="btnCurSpeed">测当前连接带宽+机房</button>
+    <span class="selinfo" id="curspeed"></span>
+  </div>
+  <div class="note" style="margin-top:6px">站内「本地测速」测的是浏览器握手耗时，不是下载带宽——浏览器不许网页直连裸 IP 改 SNI 真下载。想测每个 IP 的<b>真实下载速度 + 实测落地机房（colo）</b>，下载上面的本机脚本（纯 Python 标准库、零依赖），把②清单下载的 .txt 喂给它：<code>python3 cfip_local_speed.py -f ym-cfip-selected.txt</code>，每条默认下 2 MB（测 100 条约 200 MB 流量，手机慎用）。脚本读到的 colo 是你当前网络路径的<b>实测落地</b>，只能核对三档标签里的「实测落地」一档，不代表中转服务器的出口地区。「测当前连接」测的是你此刻这条连接（开着代理就是经代理）到 Cloudflare 的带宽与落地机房，作基准参考，不测清单里的 IP。</div>
 </div>
 
 <div class="card">
@@ -1305,6 +1311,27 @@ $('btnDl').addEventListener('click', () => {
   URL.revokeObjectURL(a.href);
 });
 $('btnTest').addEventListener('click', runTest);
+// v1.39.0：当前连接真下载测速（speed.cloudflare.com 允许跨域读），
+// 只测此刻这条连接的带宽+落地机房作基准，不测清单 IP（浏览器做不到）。
+$('btnCurSpeed').addEventListener('click', async () => {
+  const btn = $('btnCurSpeed'), out = $('curspeed');
+  btn.disabled = true; out.textContent = '测速中（下载约 5 MB）…';
+  try {
+    let colo = '';
+    try {
+      const tr = await (await fetch('https://speed.cloudflare.com/cdn-cgi/trace', {cache:'no-store'})).text();
+      const m = tr.match(/colo=([A-Z]{3})/); if (m) colo = m[1];
+    } catch (e) {}
+    const t0 = performance.now();
+    const resp = await fetch('https://speed.cloudflare.com/__down?bytes=5000000', {cache:'no-store'});
+    const buf = await resp.arrayBuffer();
+    const dt = (performance.now() - t0) / 1000;
+    const mbps = (buf.byteLength * 8 / dt / 1e6).toFixed(1);
+    out.textContent = `当前连接：${mbps} Mbps` + (colo ? ` · 落地机房 ${colo}` : '') + '（开着代理测的是经代理路径）';
+  } catch (e) {
+    out.textContent = '测速失败（网络或被拦截），换个网络再试';
+  } finally { btn.disabled = false; }
+});
 $('btnSort').addEventListener('click', () => {
   RESULT.sort((a, b) => {
     const va = lat[parseLine(a).addr], vb = lat[parseLine(b).addr];
