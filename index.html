@@ -131,9 +131,9 @@ footer a{color:var(--acc2);text-decoration:none}
 </nav>
 
 <div class="card">
-  <h3>🏆 今日推荐（实测源 · 高速优选 Top 20（前 20 名）</h3>
+  <h3 id="topTitle">🏆 今日推荐（实测源 · 高速优选精选）</h3>
   <div class="toolbar">
-    <button class="btn primary" id="btnTopCopy">复制 Top 20（前 20 条）</button>
+    <button class="btn primary" id="btnTopCopy">复制今日推荐</button>
     <button class="btn" id="btnTopDl">下载文件</button>
     <button class="btn" id="btnTopLink">复制直链</button>
     <span class="selinfo">直链是固定地址，内容随每次聚合自动更新，可直接当订阅源。</span>
@@ -142,7 +142,7 @@ footer a{color:var(--acc2);text-decoration:none}
     <thead><tr><th>#</th><th>地址（点地址复制整行）</th><th>源标注地区</th><th>源测速</th></tr></thead>
     <tbody id="toprows"></tbody>
   </table></div>
-  <div class="note" style="margin-top:6px">不知道选哪个先用这批：源站在实测源里下载最快的前 20。速度因地区线路而异，你本地未必同序。</div>
+  <div class="note" style="margin-top:6px">不知道选哪个先用这批：源站在实测源里下载最快的一批<span id="topNoteN"></span>。速度因地区线路而异，你本地未必同序。</div>
 </div>
 
 <div class="card">
@@ -495,7 +495,7 @@ footer a{color:var(--acc2);text-decoration:none}
     <b>第二步 · 验</b> — 对清单点「本地可用检测」或「本地测速」：这是在<b>你自己的网络</b>上现场测，通不通、多少毫秒以这个为准；本站数据是各源站在自家测试地测的，只作参考。<br>
     <b>第三步 · 用</b> — 直接复制清单粘进客户端；或在「③ 订阅」里存一份<b>快照</b>，生成你的专属链接，只含你测通的那批，不随聚合变动。<br>
     <b>第四步 · 长效</b> — 想长期自动更新：用「③ 订阅」的实时订阅链接（随本站每轮聚合刷新），或去「直链」拿现成分组文件；想用某家原味的，复制「直链」里各源原始直链，源站自己更新。<br>
-    <b>每个类目干什么</b> — 今日推荐（默认首页）：源站测速 Top 20（前 20 名），现成可用；选 IP：生成与实测清单；订阅：快照与实时订阅；域名 / IPv6 / 大池：三个独立池子；直链：现成分组 + 各源原始链接；来源：每个源的聚合情况、更新节奏与抓取时间；说明：本页。
+    <b>每个类目干什么</b> — 今日推荐（默认首页）：源站测速精选（最多前 20 名，源站当轮给几条就几条，标题标现条数），现成可用；选 IP：生成与实测清单；订阅：快照与实时订阅；域名 / IPv6 / 大池：三个独立池子；直链：现成分组 + 各源原始链接；来源：每个源的聚合情况、更新节奏与抓取时间；说明：本页。
   </div>
   <div class="note">
     <b>① 数据从哪来。</b>本站只聚合、不测速：服务器定时从 38 个公开优选源拉取清单（28 个 IP 源 + 10 个域名源，明细见「来源」类目），统一格式、去重后生成总池；域名另经 DNS 解析筛除已失效的。个别源某轮收录为 0 时会在「来源」里注明原因（源格式变化 / 源内容异常），不是本站漏抓。另有一类破例：少数源（如 CFYes / 麒麟）只按运营商实测、不标地区，这类条目收在「三网专区」（地区代号 SW），在选地区时可像地区一样勾选 — 它们只有运营商口径、没有地区，介意纯粹性的可以不勾。源站改格式（比如换成 Base64 编码订阅、分享链接、JSON / CSV 数据文件）时聚合会自动换兼容解析跟上并在来源备注里标明，BestCF 系源还有双主机互备，主地址挂了自动换备用域名。地区与速度是各源在其测试地的标注：带测试地的源（如 svip-s）是在其测试地网络实测的，离你越近参考价值越高；全国源是全国口径。数据全站同一份，不分访客。<b>再强调一遍：源标注地区 ≠ 你用时的落地。</b>Cloudflare 的 IP 是全球任播，同一个 IP 在哪落地看你的线路，国内访问多半落地香港/日本/新加坡——标着「美国」的 IP，你用时落到香港是常事，不是本站标错，是任播本来就这样。想知道自己的真实落地怎么测、为什么不能直连裸 IP 测，看⑦。<br>
@@ -947,6 +947,10 @@ async function runTest(){
 let TOPLINES = [];
 function renderTop(lines){
   TOPLINES = lines;
+  const n = lines.length;
+  $('topTitle').textContent = `🏆 今日推荐（实测源 · 高速优选 Top ${n}（现 ${n} 条））`;
+  $('btnTopCopy').textContent = `复制今日推荐（现 ${n} 条）`;
+  const tn = $('topNoteN'); if (tn) tn.textContent = `（现 ${n} 条）`;
   const medals = ['🥇','🥈','🥉'];
   $('toprows').innerHTML = lines.map((l, i) => {
     const p = parseLine(l);
@@ -1705,7 +1709,7 @@ $('btnTopCopy').addEventListener('click', () =>
 $('btnTopDl').addEventListener('click', () => {
   const blob = new Blob([formatLines(TOPLINES).join('\n') + '\n'], {type: 'text/plain'});
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob); a.download = 'ym-cfip-top20.txt'; a.click();
+  a.href = URL.createObjectURL(blob); a.download = 'ym-cfip-top.txt'; a.click();
   URL.revokeObjectURL(a.href);
 });
 $('btnTopLink').addEventListener('click', () =>
@@ -1955,7 +1959,7 @@ $('btnWarpCopy').addEventListener('click', () =>
     (FB_N ? `<span class="chip">⚠ <b>${FB_N}</b> 个源在沿用上轮数据</span>` : '') +
     `<span class="chip">更新于 <b>${esc(META.generated_at || '—')}</b></span>`;
   $('links').innerHTML =
-    `<div>🏆 今日推荐 Top 20（前 20 名，${META.top ? META.top.count : 20} 条） <a href="data/top.txt" target="_blank" rel="noopener">${new URL('data/top.txt', location.href).href}</a>` +
+    `<div>🏆 今日推荐精选（现 ${META.top ? META.top.count : 0} 条） <a href="data/top.txt" target="_blank" rel="noopener">${new URL('data/top.txt', location.href).href}</a>` +
     `<button class="pbtn" data-link="data/top.txt">复制</button></div>` +
     Object.entries(META.groups || {}).filter(([k]) => k !== 'relay' && k !== 'warp').map(([k, g]) =>
     `<div>${esc(g.name)}（${g.count} ${k === 'domains' ? '个' : '条'}） <a href="${esc(g.file)}" target="_blank" rel="noopener">${new URL(g.file, location.href).href}</a>` +
