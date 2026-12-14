@@ -69,4 +69,14 @@ r2 = m.measure("127.0.0.1", nbytes=1000, host="localhost", port=9,
                insecure=True, timeout=2)
 assert not r2["ok"] and r2["error"], r2
 
+# 多采样统计：P50/抖动/失败率口径
+st = m.tcp_stats([10.0, 30.0, 20.0], 4)
+assert st == {"tcp_ms": 20, "tcp_jitter_ms": 20, "tcp_loss_pct": 25.0}, st
+st = m.tcp_stats([], 3)
+assert st["tcp_ms"] is None and st["tcp_loss_pct"] == 100.0, st
+# 真测带采样字段：本地 mock 握手全通，失败率 0、抖动有数
+assert r["tcp_loss_pct"] == 0.0 and r["tcp_jitter_ms"] is not None, r
+# 连不上：失败率 100，不假装
+assert r2["tcp_loss_pct"] == 100.0 and r2["tcp_ms"] is None, r2
+
 print("test_local_speed: 全部通过")
