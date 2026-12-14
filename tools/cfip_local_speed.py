@@ -22,6 +22,9 @@ colo 属于「实测落地」一档（路径相关，换网络可能变），不
   python3 cfip_local_speed.py -f 清单.txt --csv 结果.csv
   cat 清单.txt | python3 cfip_local_speed.py -
 
+每条还会先做 3 次 TCP 握手采样（--samples 可调，1=只测一次），
+报 P50 延迟、抖动（max-min）与握手失败率——单次握手快不等于稳，
+抖动大/失败率高的 IP 排前面也容易卡（借鉴多采样排序口径）。
 注意：每条默认下载 2 MB，测 100 条约吃 200 MB 流量，手机流量慎用，
 可用 --bytes 500000 调小（太小测速不准）。开着代理测的是经代理的
 路径，想测直连先关代理。并发默认 4，太高会互相抢带宽、结果失真。
@@ -62,15 +65,45 @@ def parse_targets(lines):
     return out
 
 
-def measure(ip, nbytes=2_000_000, timeout=12.0, host=HOST, port=443,
-            insecure=False):
-    """对单个 IP 做 TCP 计时 + SNI 直连真实下载测速，返回 dict。"""
-    r = {"ip": ip, "tcp_ms": None, "mbps": None, "colo": "",
-         "bytes": 0, "ok": False, "error": ""}
-    try:
+def tcp_stats(samples_ms, total):
+    """由成功的握手耗时算 P50/抖动/失败率；全失败时延迟字段为 None。"""
+    if not samples_ms:
+        return {"tcp_ms": None, "tcp_jitter_ms": None,
+                "tcp_loss_pct": 100.0 if total else None}
+    v = sorted(samples_ms)
+    n = len(v)
+    p50 = v[n // 2] if n % 2 else (v[n // 2 - 1] + v[n // 2]) / 2
+    return {"tcp_ms": round(p50),
+            "tcp_jitter_ms": round(v[-1] - v[0]),
+            "tcp_loss_pct": round((total - n) * 100.0 / total, 1)
+            if total else None}
+
+
+def probe_tcp(ip, port, timeout, samples):
+    """连做 samples 次 TCP 握手采样（只握手不下载，流量可忽略）。"""
+    got = []
+    for _ in range(max(1, samples)):
         t0 = time.perf_counter()
+        try:
+            with socket.create_connection((ip, port), timeout=timeout):
+                got.append((time.perf_counter() - t0) * 1000)
+        except OSError:
+            pass
+    return tcp_stats(got, max(1, samples))
+
+
+def measure(ip, nbytes=2_000_000, timeout=12.0, host=HOST, port=443,
+            insecure=False, samples=3):
+    """对单个 IP 做 TCP 多采样 + SNI 直连真实下载测速，返回 dict。
+
+    tcp_ms 为采样 P50（兼容旧字段），另带 tcp_jitter_ms 抖动与
+    tcp_loss_pct 握手失败率。"""
+    r = {"ip": ip, "tcp_ms": None, "tcp_jitter_ms": None,
+         "tcp_loss_pct": None, "mbps": None, "colo": "",
+         "bytes": 0, "ok": False, "error": ""}
+    r.update(probe_tcp(ip, port, timeout, samples))
+    try:
         raw = socket.create_connection((ip, port), timeout=timeout)
-        r["tcp_ms"] = round((time.perf_counter() - t0) * 1000)
         ctx = ssl._create_unverified_context() if insecure \
             else ssl.create_default_context()
         with ctx.wrap_socket(raw, server_hostname=host) as ss:
@@ -129,6 +162,8 @@ def main(argv=None):
     ap.add_argument("--bytes", type=int, default=2_000_000,
                     help="每条下载字节数（默认 2000000）")
     ap.add_argument("--workers", type=int, default=4, help="并发（默认 4）")
+    ap.add_argument("--samples", type=int, default=3,
+                    help="TCP 握手采样次数，算 P50/抖动/失败率（默认 3）")
     ap.add_argument("--timeout", type=float, default=12.0)
     ap.add_argument("--top", type=int, default=0, help="只显示最快 N 条")
     ap.add_argument("--csv", help="结果另存 CSV 文件")
@@ -153,13 +188,17 @@ def main(argv=None):
     with concurrent.futures.ThreadPoolExecutor(
             max_workers=max(1, args.workers)) as ex:
         results = list(ex.map(
-            lambda ip: measure(ip, args.bytes, args.timeout), ips))
+            lambda ip: measure(ip, args.bytes, args.timeout,
+                           samples=args.samples), ips))
     results.sort(key=lambda r: (not r["ok"], -(r["mbps"] or 0)))
     shown = results[:args.top] if args.top else results
-    print("%-42s %8s %10s %6s  %s" % ("IP", "TCP ms", "Mbps", "colo", "备注"))
+    print("%-42s %8s %8s %8s %10s %6s  %s" % (
+        "IP", "P50 ms", "抖动 ms", "失败%", "Mbps", "colo", "备注"))
     for r in shown:
-        print("%-42s %8s %10s %6s  %s" % (
+        print("%-42s %8s %8s %8s %10s %6s  %s" % (
             r["ip"], r["tcp_ms"] if r["tcp_ms"] is not None else "-",
+            r["tcp_jitter_ms"] if r["tcp_jitter_ms"] is not None else "-",
+            r["tcp_loss_pct"] if r["tcp_loss_pct"] is not None else "-",
             r["mbps"] if r["mbps"] is not None else "-",
             r["colo"] or "-", "" if r["ok"] else r["error"]))
     ok = [r for r in results if r["ok"]]
@@ -167,7 +206,8 @@ def main(argv=None):
           "只作「实测落地」核对，不代表中转出口地区。" % (len(ok), len(results)))
     if args.csv:
         with open(args.csv, "w", newline="", encoding="utf-8-sig") as f:
-            w = csv.DictWriter(f, fieldnames=["ip", "tcp_ms", "mbps",
+            w = csv.DictWriter(f, fieldnames=["ip", "tcp_ms", "tcp_jitter_ms",
+                                              "tcp_loss_pct", "mbps",
                                               "colo", "bytes", "ok", "error"])
             w.writeheader()
             w.writerows(results)
