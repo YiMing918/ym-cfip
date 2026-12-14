@@ -2,7 +2,7 @@
 
 多源聚合的 Cloudflare 优选 IP 站：**全球 1000+ 条、60+ 个源标注地区、优选域名 800+ 个**，地区/运营商/数量/延迟/速度全都能自己选，浏览器本地实测可用性，一键生成可**自动更新的订阅链接**。纯静态 + Pages Functions，免费额度内运行，GitHub Actions 定时聚合数据。
 
-![version](https://img.shields.io/badge/version-v1.39.0-orange) ![platform](https://img.shields.io/badge/Cloudflare-Pages-blue) ![update](https://img.shields.io/badge/数据-自动聚合-green) ![license](https://img.shields.io/badge/license-MIT-lightgrey)
+![version](https://img.shields.io/badge/version-v1.40.0-orange) ![platform](https://img.shields.io/badge/Cloudflare-Pages-blue) ![update](https://img.shields.io/badge/数据-自动聚合-green) ![license](https://img.shields.io/badge/license-MIT-lightgrey)
 
 **[下载最新版](https://github.com/YiMing918/ym-cfip/releases/latest)**
 
@@ -904,6 +904,7 @@ docs/                       README 里用到的截图
 
 ## 版本历史
 
+- **v1.40.0（2026-12-14）**：今日推荐条数如实标注——源站当轮给几条，标题和按钮就标几条（最多前 20 名），不再固定写 Top 20 虚标条数。本机测速工具 `tools/cfip_local_speed.py` 加多采样：每条先做 3 次 TCP 握手采样（`--samples` 可调），报 P50 延迟、抖动和握手失败率，单次握手快但不稳的 IP 能看出来。顺带：Dependabot 依赖更新走自动合并闭环（测试把关、失败留痕），README 顶部加「直接用」区。
 - **v1.39.0（2026-12-12）**：借鉴 cfscan 的「本机 SNI 直连真实下载测速 + colo」方法，补站内只有握手耗时、没有下载带宽的缺口。**为什么不做进网页**：浏览器不许网页直连裸 IP 改 SNI，证书对不上、读不到机房（站内早已实测直连读机房一池只测出 1 条），硬做只能测假的。**改法**：①新增 `tools/cfip_local_speed.py`（纯 Python 标准库、零依赖）：喂清单 .txt（容忍 #地区/:端口后缀、IPv6），逐条 TCP 计时 + SNI=speed.cloudflare.com 直连真实下载（默认每条 2 MB、并发 4），报 Mbps 与响应头 cf-ray 的 colo，可导出 CSV；②页面②清单卡加脚本下载入口与用法说明，另加「测当前连接带宽+机房」——经 speed.cloudflare.com 跨域真下载约 5 MB 测此刻连接的带宽与落地机房，只作基准、不冒充测清单 IP；③口径衔接写明：脚本 colo 是当前路径的「实测落地」，只能核对三档标签（出口实测 > 实测落地 > 注册地补标）中的实测落地档，不改出口标注。**没动的**：四类检测口径与 RST_MS=30、官方池、中转池源与聚合、端口口径全不变。**验证**：新增 `tests/test_local_speed.py`（清单解析 + 本地 TLS mock 真下载 + colo 解析 + 失败如实记）全过，仓库原有测试全过；脚本对公网 IP 的真测须在用户自己网络跑（开发机出口被代理接管、直连结果不作数），页面按钮上线后真测。
 - **v1.38.0（2026-12-12）**：中转池全球全网复查升级。**审计**：十源逐个真拉对账——CM打包是骨架（独有 4,227 条）且是多源上游；万物/LeilaoMi/千启与 CM 重合 87–99%（万物留作 CM 故障备份、LeilaoMi 定位验活层、千启观察持续更新）；KafeMars 数据文件 2026-10-20 后停更约 53 天、仅 8 条，停用（注释保留可恢复）；天诚 12.3% 条目标签国与行内 colo 实测机房国不一致。**改法**：①新增五源——Emilia验证（每 6 小时三层真转发验证、实测落地）、Farel扫描（独立扫 Oracle 段、实测 colo，与现有池重叠仅 13%）、美国家宽（住宅出口）、Wwuyi、IPDB全量（裸 IP 注册地补标）；②地区标签分三档并按口径优先级去重（出口实测 > 实测落地 > 验活/延迟标注 > 来源标注 > 注册地补标，注册地永远垫底不覆盖来源标注）；③天诚地区改取 colo 实测机房国；④CC 白名单补 AM（此前 CB/CM 的亚美尼亚条目被误丢）。官方总池、ge1 名单、端口口径均未动。**验证**：`tests/test_relay.py` 扩到 32 项全过；本地真拉十四源模拟聚合与线上聚合轮次对账见 meta。
 - **v1.37.0（2026-12-12）**：中转池换源。原主力源 Xiaobei09/proxyip 被 GitHub 官方停用（兜底 6 轮用满、数据冻结），停用该源——源定义在聚合脚本里注释保留、解析器未删，仓库若申诉恢复取消注释即可加回。**改法**：全网核查后新增七个中转源（NiREvil 每日池——裸 IP 无地区，聚合时用 GeoLite2 注册地补标、标签注明「注册地」与来源标注分开；万物社区分国文件；CB 验证出口实测名单；千启聚合；RX 扫描分国验活名单；KafeMars；LeilaoMi 美国验活名单），共同口径不变（只收非 CF 官方段、怪端口丢弃、合并去重、绝不混进官方总池）。**验证**：`tests/test_relay.py` 扩到 24 项全过；手动触发聚合两轮（首轮跌幅保护冻结、次轮接受新常态），中转池 26,609 → 7,750 条（旧数含冻结的 Xiaobei09 19,463 条），十源全部抓取成功，线上数据与 meta 一致。
