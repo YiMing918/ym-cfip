@@ -390,7 +390,7 @@
 *两个密钥加完的样子：名单只显示名字（图中 ②）；加新的点右上绿按钮（图中 ①）。*
 
 **第 6 步：先手动建出 Pages 项目。** 回到 Cloudflare 控制台 → 左侧 **Workers & Pages** → 点 **Create（创建）** → 选 **Pages** → 点 **Upload assets（上传资产）** → **项目名（Project name）填 `ym-cfip`**（必须和这个一模一样）→ 把你电脑上任意一个文件先拖进去（比如仓库里的 `index.html`，没有就随便新建一个空文本改名 index.html）→ 点 **Deploy site（部署站点）**。
-做到这里你应该看到：Workers & Pages 列表里出现 `ym-cfip` 项目，点进去能看到一个 `ym-cfip.pages.dev` 的访问地址（现在打开内容是占位的，没关系，下一步工作流会把真站点推上来）。
+做到这里你应该看到：Workers & Pages 列表里出现 `ym-cfip` 项目，点进去能看到一个形如 `你的项目名.pages.dev` 的访问地址（项目名加 .pages.dev）（现在打开内容是占位的，没关系，下一步工作流会把真站点推上来）。
 
 **第 7 步（可选）：绑 KV 开快照订阅。** 不做这步站点照常能用，只是访客点「存快照」时会提示未配置。做的话：Cloudflare 控制台 → **Workers & Pages** → 点 **KV** → 点 **Create a namespace（创建命名空间）** → 名字随便填，比如 `ym-cfip-snap` → 创建 → 回到 **Pages 项目 `ym-cfip`** → 点 **Settings（设置）** → 点 **Functions（函数）** → 找到 **KV namespace bindings（KV 命名空间绑定）** → 点 **Add binding（添加绑定）** → **Variable name（变量名）填 `SNAP`**（必须一字不差）→ 右边下拉选刚建的命名空间 → 点 **Save（保存）**。
 做到这里你应该看到：绑定表里有一行 KV 命名空间，变量名正好是 `SNAP`，像这样：
@@ -398,7 +398,7 @@
 ![真实后台：SNAP 绑定](https://gcore.jsdelivr.net/gh/YiMing918/ym-cfip@main/docs/cf-cfip-bind.png)
 *绑好的样子（真实截图）：绑定表里一行 KV 命名空间，名称正好是 SNAP（图中 ①）。*
 
-**第 8 步：手动触发第一轮，让真站点上线。** 按下面「方式二」的步骤在 Actions 页点一次 **Run workflow（运行工作流）**，等那一轮变成绿勾后，打开第 6 步的 `ym-cfip.pages.dev` 地址（或你后来绑的自定义域名）。
+**第 8 步：手动触发第一轮，让真站点上线。** 按下面「方式二」的步骤在 Actions 页点一次 **Run workflow（运行工作流）**，等那一轮变成绿勾后，打开第 6 步给的 `你的项目名.pages.dev` 地址（或你后来绑的自定义域名）。
 做到这里你应该看到：完整的优选清单页面，页面顶部「更新于」的时间是刚刚这一轮的时间——全自动配好了，以后每约 2 小时它自己更新一轮，你什么都不用管。
 
 </details>
@@ -414,7 +414,7 @@
 - **工作流里「推送部署到 Cloudflare Pages」那步显示 skipped（跳过）？** 是 Secrets 没配或名字写错了——那步检测不到令牌就会自动跳过（聚合和数据提交不受影响）。回方式一第 5 步核对两个名字：`CLOUDFLARE_API_TOKEN`、`CLOUDFLARE_ACCOUNT_ID`，一个字母都不能差。
 - **部署那步报错说找不到项目（project not found）？** 是第 6 步建的项目名不是 `ym-cfip`。工作流按这个固定名字找项目，删掉重建同名项目，或者改 `.github/workflows/update.yml` 里 `--project-name` 后面的值跟你的项目名对上。
 - **部署那步报 403 / 权限错误？** 令牌权限给错了。回 Cloudflare 按第 3 步重建一枚：权限那行必须是 Account（账户）→ Cloudflare Pages → Edit（编辑），建好把新令牌替换进 Secret。
-- **想绑自己的域名？** Pages 项目页 → **Custom domains（自定义域）** → **Set up a custom domain（设置自定义域）** → 填你的域名 → 按页面提示去域名注册商那里加一条 CNAME 解析，指向它给你的 `ym-cfip.pages.dev` → 等状态变成 Active（生效）。做到这里你应该看到：用你的域名打开就是本站。
+- **想绑自己的域名？** Pages 项目页 → **Custom domains（自定义域）** → **Set up a custom domain（设置自定义域）** → 填你的域名 → 按页面提示去域名注册商那里加一条 CNAME 解析，指向它给你的 `你的项目名.pages.dev` 地址 → 等状态变成 Active（生效）。做到这里你应该看到：用你的域名打开就是本站。
 
 ## 方式二：手动触发一轮（立刻更新数据）
 
@@ -511,7 +511,7 @@
 **怎么加（在 ym-dash 里）**：
 
 1. 打开 ym-dash → 登录它的后台 → 找到**站点管理** → 点**添加站点**；
-2. **名称**填 `ym-cfip`（随便，好认就行），**URL** 填你的站点根地址（比如 `https://你的域名/` 或 `https://ym-cfip.pages.dev/`）；
+2. **名称**填 `ym-cfip`（随便，好认就行），**URL** 填你的站点根地址（比如 `https://你的域名/` 或 `https://你的项目名.pages.dev/`）；
 3. 点**保存**，再点一次**立即检测**。
 做到这里你应该看到：这一行显示状态正常、返回码 200、响应几百毫秒——探活加上了，之后每 30 分钟自动探一次，结果在 ym-dash 总览页直接看。
 
