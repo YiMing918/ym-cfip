@@ -19,11 +19,37 @@ export const LOCMAP_TTL = 30 * 24 * 3600; // 30 天（秒，KV expirationTtl 口
 export const LOCMAP_TTL_DEFAULT_DAYS = 30;
 export const LOCMAP_TTL_MAX_DAYS = 365;
 export const LOCMAP_MAX = 2000;
-// 合法地区集合：订阅端点国家名表（页面 COLO_CC 的取值全在里面）+
-// 注册地数据（data/geo.json）里出现过、名表里没有的 SC（塞舌尔）。
-// 校验从严：不认识的国家码不收，免得拼错的码把名单改名到不存在的
-// 地区；geo 数据以后出现新国家时，先往这里补再放行。
-export const LOCMAP_CCS = new Set([...Object.keys(NAMES), "SC"]);
+// 合法地区集合：订阅端点国家名表（含 SW 三网专区）+ ISO 3166-1
+// alpha-2 全部 249 个国家/地区码。注册地数据（data/geo.json，
+// GeoLite2 口径）每轮聚合都会冒出名表里没有的新国家——2026-12-21
+// 实测已多出 LU/CR/CO/UZ/NG/IQ/VG/SY/BH/SK/BZ/MU/TJ 共 13 个，
+// 旧口径「出现新国家先补名单」没跟上，结果访客测出的映射里只要
+// 混进一条这类补标，整单被 invalid map 拒掉、订阅链接生成不了。
+// 改成认全量 ISO 码后新国家自动放行、不再复发；XX 这类未分配码
+// 仍不在集合里、照样整单 400。中文名没补到的地区，命名回退显
+// 示两位代码（NAMES[cc] || cc），不影响出名单。
+export const LOCMAP_CCS = new Set([...Object.keys(NAMES),
+  "AD", "AE", "AF", "AG", "AI", "AL", "AM", "AO", "AQ", "AR", "AS", "AT",
+  "AU", "AW", "AX", "AZ", "BA", "BB", "BD", "BE", "BF", "BG", "BH", "BI",
+  "BJ", "BL", "BM", "BN", "BO", "BQ", "BR", "BS", "BT", "BV", "BW", "BY",
+  "BZ", "CA", "CC", "CD", "CF", "CG", "CH", "CI", "CK", "CL", "CM", "CN",
+  "CO", "CR", "CU", "CV", "CW", "CX", "CY", "CZ", "DE", "DJ", "DK", "DM",
+  "DO", "DZ", "EC", "EE", "EG", "EH", "ER", "ES", "ET", "FI", "FJ", "FK",
+  "FM", "FO", "FR", "GA", "GB", "GD", "GE", "GF", "GG", "GH", "GI", "GL",
+  "GM", "GN", "GP", "GQ", "GR", "GS", "GT", "GU", "GW", "GY", "HK", "HM",
+  "HN", "HR", "HT", "HU", "ID", "IE", "IL", "IM", "IN", "IO", "IQ", "IR",
+  "IS", "IT", "JE", "JM", "JO", "JP", "KE", "KG", "KH", "KI", "KM", "KN",
+  "KP", "KR", "KW", "KY", "KZ", "LA", "LB", "LC", "LI", "LK", "LR", "LS",
+  "LT", "LU", "LV", "LY", "MA", "MC", "MD", "ME", "MF", "MG", "MH", "MK",
+  "ML", "MM", "MN", "MO", "MP", "MQ", "MR", "MS", "MT", "MU", "MV", "MW",
+  "MX", "MY", "MZ", "NA", "NC", "NE", "NF", "NG", "NI", "NL", "NO", "NP",
+  "NR", "NU", "NZ", "OM", "PA", "PE", "PF", "PG", "PH", "PK", "PL", "PM",
+  "PN", "PR", "PS", "PT", "PW", "PY", "QA", "RE", "RO", "RS", "RU", "RW",
+  "SA", "SB", "SC", "SD", "SE", "SG", "SH", "SI", "SJ", "SK", "SL", "SM",
+  "SN", "SO", "SR", "SS", "ST", "SV", "SX", "SY", "SZ", "TC", "TD", "TF",
+  "TG", "TH", "TJ", "TK", "TL", "TM", "TN", "TO", "TR", "TT", "TV", "TW",
+  "TZ", "UA", "UG", "UM", "US", "UY", "UZ", "VA", "VC", "VE", "VG", "VI",
+  "VN", "VU", "WF", "WS", "YE", "YT", "ZA", "ZM", "ZW"]);
 
 // 与 aggregate.py / save.js 同口径的全球单播 IPv4 判定（本站第三份
 // 同口径实现：save.js 的快照校验、probe.js 的建记录校验各一份——

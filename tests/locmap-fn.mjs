@@ -100,6 +100,10 @@ const big = {};
 for (let i = 0; i < 2001; i++) big[`1.${(i >> 16) & 127}.${(i >> 8) & 255}.${i & 255}`] = "HK";
 const rBig = await post({ mode: "locmap", map: big });
 chk("③ 400：2001 条超限", rBig.status === 400, "got " + rBig.status);
+// geo.json 新冒出的国家（名表外、ISO 内）必须放行，防 2026-12-21
+// invalid map 整单被拒复发；XX 未分配码仍在上面 badCases 里被拒。
+const rNewCc = await post({ mode: "locmap", map: { "1.2.3.4": "IQ", "5.6.7.8": "LU" } });
+chk("③ 名表外 ISO 国家码（IQ/LU）放行", rNewCc.status === 200, "got " + rNewCc.status + " " + JSON.stringify(rNewCc.json));
 const rNoMap = await post({ mode: "locmap" });
 chk("③ 400：缺 map 字段", rNoMap.status === 400, "got " + rNoMap.status);
 
