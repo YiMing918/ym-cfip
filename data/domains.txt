@@ -486,7 +486,6 @@ wallpaperflare.com#CF 官方域名 · cmliu
 dash.domain.digitalplat.org#CF 官方域名 · cmliu
 mail.murata.com#CF 官方域名 · cmliu
 codexradar.com#CF 官方域名 · cmliu
-cdn.fiatnorm.us.kg#CF 官方域名 · cmliu
 garuda-indonesia.com#CF 官方域名 · cmliu
 cdn.cnno.de#CF 官方域名 · cmliu
 store.rg-adguard.net#CF 官方域名 · cmliu
