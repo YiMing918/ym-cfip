@@ -119,27 +119,27 @@
 
 桌面端首屏（分类类目导航 + 今日推荐）：
 
-![桌面预览](https://gcore.jsdelivr.net/gh/YiMing918/ym-cfip@main/docs/preview.png)
+![桌面预览](https://cdn.jsdelivr.net/gh/YiMing918/ym-cfip@main/docs/preview.png)
 
 今日推荐精选：
 
-![Top20](https://gcore.jsdelivr.net/gh/YiMing918/ym-cfip@main/docs/preview-top.png)
+![Top20](https://cdn.jsdelivr.net/gh/YiMing918/ym-cfip@main/docs/preview-top.png)
 
 ② 你的清单：导出格式开关点选、按地区分组、三行预览：
 
-![清单](https://gcore.jsdelivr.net/gh/YiMing918/ym-cfip@main/docs/preview-list.png)
+![清单](https://cdn.jsdelivr.net/gh/YiMing918/ym-cfip@main/docs/preview-list.png)
 
 ③ 订阅：实时订阅链接 + 快照订阅（存本地测通结果）：
 
-![订阅](https://gcore.jsdelivr.net/gh/YiMing918/ym-cfip@main/docs/preview-sub.png)
+![订阅](https://cdn.jsdelivr.net/gh/YiMing918/ym-cfip@main/docs/preview-sub.png)
 
 数据来源（38 个源逐个列明，含拉取条数、源站更新节奏与本站抓取时间）与更新记录：
 
-![数据来源](https://gcore.jsdelivr.net/gh/YiMing918/ym-cfip@main/docs/preview-src.png)
+![数据来源](https://cdn.jsdelivr.net/gh/YiMing918/ym-cfip@main/docs/preview-src.png)
 
 移动端：
 
-![移动端](https://gcore.jsdelivr.net/gh/YiMing918/ym-cfip@main/docs/preview-mobile.png)
+![移动端](https://cdn.jsdelivr.net/gh/YiMing918/ym-cfip@main/docs/preview-mobile.png)
 
 ## 使用说明
 
@@ -147,13 +147,13 @@
 
 **第一步 · 选** — 在「①② 选 IP」里勾地区、定每地区数量（每个地区还能单独改数量），按需多选运营商（移动 / 电信 / 联通 / 广电）、设延迟与速度门槛，点「生成清单」。计数旁会标注被运营商 / 门槛滤掉的条数，账算得清清楚楚。
 
-![清单](https://gcore.jsdelivr.net/gh/YiMing918/ym-cfip@main/docs/preview-list.png)
+![清单](https://cdn.jsdelivr.net/gh/YiMing918/ym-cfip@main/docs/preview-list.png)
 
 **第二步 · 验** — 对清单点「本地可用检测」或「本地测速」。这是在**你自己的浏览器、你当前的网络**上现场探测（超时统一 5 秒）：本站给的延迟 / 速度是各源站在自家测试地测的，只作参考；你测出来的才是对你有效的。测完有分地区「共 N 条 · 通 M 条」统计。
 
 **第三步 · 用** — 直接复制清单粘进客户端；或者在「③ 订阅」里把当前清单存成**快照**，生成专属 `/s/<id>` 链接：只含本地测通的 / 只含测速 ≤ 你设的阈值的 / 全部，三档自选，成果定格、不随聚合变动。
 
-![订阅](https://gcore.jsdelivr.net/gh/YiMing918/ym-cfip@main/docs/preview-sub.png)
+![订阅](https://cdn.jsdelivr.net/gh/YiMing918/ym-cfip@main/docs/preview-sub.png)
 
 **第四步 · 长效** — 想让客户端自己定时换新：用「③ 订阅」的 `/sub` 实时订阅链接（随本站每轮聚合自动更新，参数就是你页面上的选择），或去「直链」拿现成分组 `.txt`；想用某家原味订阅的，「直链」里还有 37 条**各源原始直链**，内容由源站自己更新。
 
@@ -383,10 +383,10 @@
 **第 5 步：把两个值存进仓库 Secrets。** 回到你 Fork 的 GitHub 仓库页面 → 点顶部 **Settings（设置）** → 点左侧菜单 **Secrets and variables（密钥和变量）** → 点它展开出的 **Actions** → 点绿色按钮 **New repository secret（新建仓库密钥）** → 第一个：**Name（名字）** 输入框填 `CLOUDFLARE_API_TOKEN`（必须一字不差，全大写），**Secret（值）** 输入框粘贴第 3 步的令牌 → 点 **Add secret（添加）**；再点一次 **New repository secret** → Name 填 `CLOUDFLARE_ACCOUNT_ID`，Secret 粘贴第 4 步的账号 ID → 点 **Add secret**。
 做到这里你应该看到：Secrets 列表里有两行，名字分别是 `CLOUDFLARE_API_TOKEN` 和 `CLOUDFLARE_ACCOUNT_ID`，值显示不出来（这是对的，存进去就谁也看不到了）。表单和列表长这样：
 
-![新建 Secret 表单](https://gcore.jsdelivr.net/gh/YiMing918/ym-cfip@main/docs/gh-secret-form.png)
+![新建 Secret 表单](https://cdn.jsdelivr.net/gh/YiMing918/ym-cfip@main/docs/gh-secret-form.png)
 *新建 Secret 的表单：① Name 填密钥名 ② Secret 填值 ③ 点 Add secret 保存。*
 
-![Secrets 名单](https://gcore.jsdelivr.net/gh/YiMing918/ym-cfip@main/docs/gh-cfip-secrets.png)
+![Secrets 名单](https://cdn.jsdelivr.net/gh/YiMing918/ym-cfip@main/docs/gh-cfip-secrets.png)
 *两个密钥加完的样子：名单只显示名字（图中 ②）；加新的点右上绿按钮（图中 ①）。*
 
 **第 6 步：先手动建出 Pages 项目。** 回到 Cloudflare 控制台 → 左侧 **Workers & Pages** → 点 **Create（创建）** → 选 **Pages** → 点 **Upload assets（上传资产）** → **项目名（Project name）填 `ym-cfip`**（必须和这个一模一样）→ 把你电脑上任意一个文件先拖进去（比如仓库里的 `index.html`，没有就随便新建一个空文本改名 index.html）→ 点 **Deploy site（部署站点）**。
@@ -395,7 +395,7 @@
 **第 7 步（可选）：绑 KV 开快照订阅。** 不做这步站点照常能用，只是访客点「存快照」时会提示未配置。做的话：Cloudflare 控制台 → **Workers & Pages** → 点 **KV** → 点 **Create a namespace（创建命名空间）** → 名字随便填，比如 `ym-cfip-snap` → 创建 → 回到 **Pages 项目 `ym-cfip`** → 点 **Settings（设置）** → 点 **Functions（函数）** → 找到 **KV namespace bindings（KV 命名空间绑定）** → 点 **Add binding（添加绑定）** → **Variable name（变量名）填 `SNAP`**（必须一字不差）→ 右边下拉选刚建的命名空间 → 点 **Save（保存）**。
 做到这里你应该看到：绑定表里有一行 KV 命名空间，变量名正好是 `SNAP`，像这样：
 
-![真实后台：SNAP 绑定](https://gcore.jsdelivr.net/gh/YiMing918/ym-cfip@main/docs/cf-cfip-bind.png)
+![真实后台：SNAP 绑定](https://cdn.jsdelivr.net/gh/YiMing918/ym-cfip@main/docs/cf-cfip-bind.png)
 *绑好的样子（真实截图）：绑定表里一行 KV 命名空间，名称正好是 SNAP（图中 ①）。*
 
 **第 8 步：手动触发第一轮，让真站点上线。** 按下面「方式二」的步骤在 Actions 页点一次 **Run workflow（运行工作流）**，等那一轮变成绿勾后，打开第 6 步给的 `你的项目名.pages.dev` 地址（或你后来绑的自定义域名）。
